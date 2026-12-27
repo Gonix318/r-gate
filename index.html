@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>R-Gate — 3v3 Dungeon & Orb Catch</title>
+  <style>
+    :root {
+      --bg: #0c0f17;
+      --panel: #141926;
+      --panel-2: #1b2234;
+      --border: #2b3550;
+      --text: #e8eefc;
+      --muted: #93a2c4;
+      --accent: #ff5c8a;
+      --gold: #f5c542;
+      --gem: #4be1c3;
+      --ok: #38d996;
+      --warn: #ff9f43;
+      --bad: #ff5c5c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #171e33, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: rgba(12,15,23,.9); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(8px);
+    }
+    .brand { font-weight: 800; font-size: 18px; letter-spacing: .5px; color: var(--accent); }
+    .res-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 5px 12px; font-size: 13px; font-weight: 600;
+    }
+    .pill.gold { color: var(--gold); }
+    .pill.gem { color: var(--gem); }
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+    .grid-main { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 980px) { .grid-main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: .15s;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: linear-gradient(135deg, #ff4d7d, #b8326a); border: none; }
+    button.ok { background: #164e3a; border-color: var(--ok); color: #bdf7de; }
+    button.warn { background: #593714; border-color: var(--warn); color: #ffe1bd; }
+    .arena-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .battlefield {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;
+      background: #0e131f; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .vs { font-weight: 900; color: var(--muted); font-size: 18px; }
+    .team-col { display: grid; gap: 8px; }
+    .unit-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px;
+      position: relative;
+    }
+    .unit-card.dead { opacity: .35; filter: grayscale(1); }
+    .unit-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+    .unit-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
+    .rank-badge {
+      padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 800; color: #0b0e14;
+      background: #cbd5e1;
+    }
+    .hp-bar { height: 7px; background: #090c13; border-radius: 99px; overflow: hidden; margin: 5px 0; }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #ff5c5c, #38d996); transition: width .2s; }
+    .stats-mini {
+      display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
+      border-top: 1px dashed rgba(255,255,255,.1); padding-top: 4px;
+    }
+    .sub-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .slot-empty {
+      border: 1px dashed var(--border); border-radius: 8px; padding: 10px; text-align: center;
+      color: var(--muted); font-size: 12px;
+    }
+    .log {
+      height: 130px; overflow-y: auto; background: #0a0d15; border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px; font-size: 12px; line-height: 1.45; margin-top: 10px;
+    }
+    .dungeon-list, .shop-list, .bag-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px;
+      max-height: 360px; overflow-y: auto;
+    }
+    .d-item, .shop-item, .bag-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+    }
+    .d-item.open { border-color: rgba(56,217,150,.55); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none;
+      align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 680px; width: 100%; padding: 16px; max-height: 88vh; overflow-y: auto;
+    }
+    .starter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag-el { font-size: 11px; color: var(--gem); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">⚔️ R-GATE <span style="font-size:12px;color:var(--muted);font-weight:500">3v3 + 3 Dự bị • 1→1e9</span></div>
+    <div class="res-bar" id="resBar"></div>
+    <div class="row-actions">
+      <button onclick="rollDungeons(false)">🎲 Roll Hầm</button>
+      <button onclick="saveGame()">💾 Lưu</button>
+      <button class="warn" onclick="resetSave()">Reset</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="grid-main">
+      <div class="card">
+        <div class="arena-head">
+          <div>
+            <strong id="battleTitle">Chưa vào hầm ngục</strong>
+            <span id="waveInfo" style="color:var(--muted);font-size:12px;margin-left:8px"></span>
+          </div>
+          <div class="row-actions">
+            <button id="btnAuto" onclick="toggleAuto()">Auto: OFF</button>
+            <button id="btnSpeed" onclick="toggleSpeed()">Tốc độ: 1x</button>
+            <button id="btnRetreat" onclick="retreatRun()" disabled>Rút lui</button>
+          </div>
+        </div>
+        <div class="battlefield">
+          <div class="team-col" id="allyFront"></div>
+          <div class="vs">VS</div>
+          <div class="team-col" id="enemyFront"></div>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:var(--muted)">Dự bị của bạn (tự nhảy vào khi ngã xuống):</div>
+        <div class="sub-row" id="allyBench"></div>
+        <div class="log" id="battleLog"></div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="active" data-tab="dungeons" onclick="switchTab('dungeons')">🏰 Hầm Ngục</button>
+          <button data-tab="shop" onclick="switchTab('shop')">🔮 Shop Cầu</button>
+          <button data-tab="team" onclick="switchTab('team')">🛡️ Đội Hình</button>
+        </div>
+        <div id="tab-dungeons">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--muted)">
+            <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = Rank hầm + 2.</span>
+            <button onclick="rerollDungeonsPaid()">Roll lại</button>
+          </div>
+          <div class="dungeon-list" id="dungeonList"></div>
+        </div>
+        <div id="tab-shop" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px">
+            <span id="shopCostLabel" style="color:var(--muted)">Làm mới shop</span>
+            <button onclick="rollShop(true)">🔄 Làm mới Shop</button>
+          </div>
+          <div class="shop-list" id="shopList"></div>
+        </div>
+        <div id="tab-team" style="display:none">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
+            Bấm <b>Xếp chính / Dự bị / Cất kho</b> để đổi vị trí. Quái trong kho có thể Nâng cấp hoặc Hiến tế.
+          </div>
+          <div id="lineupEditor"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>🎒 Kho Ma Thú (<span id="bagCount">0/8</span>)</span>
+        <div class="row-actions">
+          <button id="btnExpandBag" onclick="expandBag()">+1 Ô Kho</button>
+          <button class="warn" onclick="salvageTrash()">🔥 Hiến tế F–C</button>
+        </div>
+      </h3>
+      <div class="bag-grid" id="bagGrid"></div>
+    </div>
+  </div>
+
+  <!-- Modal Starter -->
+  <div class="modal-bg" id="starterModal">
+    <div class="modal">
+      <h3 style="margin-top:0">Chọn 1 Ma Thú Starter để bắt đầu</h3>
+      <p style="color:var(--muted);font-size:13px">Cấp Starter nhỉnh hơn quái F thường một chút để dễ mở hầm đầu tiên.</p>
+      <div class="starter-grid" id="starterGrid"></div>
+    </div>
+  </div>
+
+  <!-- Modal Bắt Quái -->
+  <div class="modal-bg" id="catchModal">
+    <div class="modal">
+      <h3 style="margin-top:0" id="catchTitle">Cơ hội bắt quái!</h3>
+      <div id="catchTargetInfo" style="margin-bottom:10px;font-size:13px"></div>
+      <div id="catchOrbList" class="shop-list" style="margin-bottom:12px"></div>
+      <div class="row-actions" style="justify-content:space-between">
+        <button class="warn" id="btnRetryCatch" onclick="retryCatch()">🔁 Thử lại (tăng %)</button>
+        <button onclick="skipCatch()">Bỏ qua & Nhận thưởng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Kho Đầy -->
+  <div class="modal-bg" id="fullBagModal">
+    <div class="modal">
+      <h3 style="margin-top:0">Kho đã đầy! Chọn cách xử lý ma thú vừa bắt</h3>
+      <div id="fullBagPending" style="margin-bottom:10px;font-size:13px"></div>
+      <div class="row-actions" style="margin-bottom:12px">
+        <button class="ok" onclick="fullBagAutoReplace()">⚡ Tự thay con yếu nhất</button>
+        <button class="warn" onclick="fullBagRelease()">💨 Phóng sinh lấy tài nguyên</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Hoặc bấm <b>Đổi</b> vào 1 con trong kho:</div>
+      <div class="bag-grid" id="fullBagChoices"></div>
+    </div>
+  </div>
+<script>
+    const RANKS = ['F','E','D','C','B','A','S','SS','SSS','SR','SSR','R'];
+    const RANK_COLORS = {
+      F:'#94a3b8', E:'#a3e635', D:'#34d399', C:'#38bdf8', B:'#60a5fa', A:'#a78bfa',
+      S:'#f472b6', SS:'#fb7185', SSS:'#fb923c', SR:'#facc15', SSR:'#ef4444', R:'#ff5c8a'
+    };
+    const LEVEL_RANGES = [
+      [1, 50], [51, 250], [251, 1000], [1000, 5000], [5000, 25000], [25000, 100000],
+      [100000, 500000], [500000, 2500000], [2500000, 10000000], [10000000, 50000000],
+      [50000000, 200000000], [200000000, 1e9]
+    ];
+    const OPEN_CHANCE = [0.92, 0.80, 0.65, 0.50, 0.36, 0.25, 0.16, 0.10, 0.06, 0.03, 0.015, 0.006];
+    const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015];
+    const ORB_BONUS = [0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.30]; // R tối đa +30%
+
+    const ELEMENTS = ['Hỏa', 'Mộc', 'Thủy', 'Quang', 'Ám'];
+    const SKILLS = [
+      { id:'vamp', name:'Hút máu 12%' },
+      { id:'crit', name:'Chí mạng x2' },
+      { id:'thorns', name:'Phản đòn 15%' },
+      { id:'pierce', name:'Xuyên giáp 35%' },
+      { id:'regen', name:'Hồi 8% HP/lượt' }
+    ];
+    const NAME_POOL = {
+      'Hỏa': ['Lang Lửa', 'Bọ Than', 'Xà Dung Nham', 'Hỏa Điểu'],
+      'Mộc': ['Rễ Gai', 'Báo Rừng', 'Thụ Yêu', 'Nấm Độc'],
+      'Thủy': ['Sứa Băng', 'Cá Vực', 'Rùa Đá', 'Thủy Quái'],
+      'Quang': ['Hồn Sáng', 'Kỳ Lân Tinh', 'Vệ Binh Nhật', 'Điểu Quang'],
+      'Ám': ['Bóng Đêm', 'Quạ Hư Không', 'Dơi Huyết', 'Ma Ảnh']
+    };
+    const BOSS_NAMES = [
+      'Chúa Tể Hang Đá','Cự Mãng Xích Diễm','Vệ Thần Rêu Xanh','Bạo Long Tro Cốt',
+      'Tử Thần Vực Sâu','Hoàng Hậu Sương Mù','Kẻ Nuốt Tinh Hà','Đế Vương Vết Nứt','Chúa Tể 1e9'
+    ];
+
+    const fmt = n => {
+      if (!Number.isFinite(n)) return '1e9';
+      if (n >= 1e9) return (n/1e9).toFixed(2).replace(/\.00$/,'') + 'B';
+      if (n >= 1e6) return (n/1e6).toFixed(2).replace(/\.00$/,'') + 'M';
+      if (n >= 1e3) return (n/1e3).toFixed(1).replace(/\.0$/,'') + 'K';
+      return String(Math.floor(n));
+    };
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const randInt = (a, b) => Math.floor(rand(a, b + 1));
+
+    function elemMult(atkEl, defEl) {
+      if ((atkEl==='Hỏa'&&defEl==='Mộc') || (atkEl==='Mộc'&&defEl==='Thủy') || (atkEl==='Thủy'&&defEl==='Hỏa')) return 1.25;
+      if ((atkEl==='Quang'&&defEl==='Ám') || (atkEl==='Ám'&&defEl==='Quang')) return 1.2;
+      return 1;
+    }
+
+    function calcStats(u) {
+      const rIdx = u.isStarter ? 0 : RANKS.indexOf(u.rank);
+      const rankScale = Math.pow(1.42, rIdx) * (u.isStarter ? 1.35 : 1) * (u.bossMult || 1);
+      const lvScale = 1 + Math.pow(u.level, 0.72) * 0.14;
+      const atk = Math.max(5, u.baseAtk * rankScale * lvScale);
+      const hp = Math.max(40, u.baseHp * rankScale * lvScale * (u.isBoss ? 1.8 : 1));
+      const def = Math.max(0, u.baseDef * rankScale * (1 + Math.pow(u.level, 0.52) * 0.08));
+      return { atk, hp, def };
+    }
+
+    function createMonster(rankIdx, isBoss = false, isStarter = false, bossMult = 1) {
+      rankIdx = clamp(rankIdx, 0, RANKS.length - 1);
+      const [lo, hi] = LEVEL_RANGES[rankIdx];
+      let level = isStarter ? 25 : Math.floor(rand(lo + (hi-lo)*0.1, lo + (hi-lo)*0.85));
+      if (isBoss) level = Math.floor(clamp(level * 1.25, lo, 1e9));
+      const element = ELEMENTS[randInt(0, ELEMENTS.length - 1)];
+      const skill = SKILLS[randInt(0, SKILLS.length - 1)];
+      const name = isBoss
+        ? BOSS_NAMES[randInt(0, BOSS_NAMES.length - 1)]
+        : NAME_POOL[element][randInt(0, NAME_POOL[element].length - 1)];
+      const unit = {
+        id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()),
+        name, rank: RANKS[rankIdx], level, element, skill,
+        isBoss, isStarter, bossMult,
+        baseAtk: rand(12, 22), baseHp: rand(80, 130), baseDef: rand(2, 7)
+      };
+      const st = calcStats(unit);
+      unit.maxHp = st.hp; unit.hp = st.hp;
+      return unit;
+    }
+
+    let state = {
+      gold: 800,
+      stone: 20,
+      bagCap: 8,
+      bag: [],
+      teamIds: [],
+      benchIds: [],
+      orbs: Object.fromEntries(RANKS.map(r => [r, 0])),
+      dungeons: [],
+      shop: [],
+      shopRefreshCost: 150,
+      starterPicked: false
+    };
+
+    let battle = null;
+    let autoEnabled = false;
+    let speedMult = 1;
+    let loopTimer = null;
+    let catchCtx = null;
+    let pendingFullBag = null;
+
+    function logBattle(msg) {
+      const el = document.getElementById('battleLog');
+      el.innerHTML += `<div>${msg}</div>`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function openDungeonCost(rankIdx) {
+      return Math.floor(250 * Math.pow(3.2, rankIdx));
+    }
+    function orbPrice(rankIdx) {
+      return Math.floor(60 * Math.pow(2.4, rankIdx));
+    }
+    function upgradeCost(u) {
+      const rIdx = RANKS.indexOf(u.rank);
+      const step = Math.max(1, Math.floor(u.level * 0.08));
+      return {
+        steps: step,
+        gold: Math.floor(40 * Math.pow(1.22, rIdx) * Math.pow(step, 0.7)),
+        stone: Math.max(1, Math.floor(2 * (1 + rIdx * 0.6)))
+      };
+    }
+
+    function getUnit(id) { return state.bag.find(x => x.id === id) || null; }
+    function syncLineup() {
+      const ids = new Set(state.bag.map(x => x.id));
+      state.teamIds = state.teamIds.filter(id => ids.has(id)).slice(0, 3);
+      state.benchIds = state.benchIds.filter(id => ids.has(id) && !state.teamIds.includes(id)).slice(0, 3);
+      for (const u of state.bag) {
+        if (state.teamIds.length < 3 && !state.benchIds.includes(u.id)) state.teamIds.push(u.id);
+        else if (state.benchIds.length < 3 && !state.teamIds.includes(u.id)) state.benchIds.push(u.id);
+      }
+    }
+
+    function buildEnemyWave(rankIdx, wave) {
+      const list = [];
+      if (wave < 4) {
+        for (let i = 0; i < 3; i++) {
+          let r = rankIdx;
+          if (rankIdx > 0 && Math.random() < 0.3) r = rankIdx - 1;
+          if (Math.random() < 0.08) r = clamp(r + 1, 0, RANKS.length - 1);
+          list.push(createMonster(r, false, false, 1));
+        }
+      } else {
+        const bossRank = clamp(rankIdx + 2, 0, RANKS.length - 1);
+        const bossMult = rankIdx >= 10 ? (rankIdx === 11 ? 2.5 : 1.6) : 1;
+        list.push(createMonster(bossRank, true, false, bossMult));
+        for (let i = 0; i < 2; i++) {
+          list.push(createMonster(clamp(rankIdx - (i ? 1 : 0), 0, RANKS.length - 1), false, false, 1));
+        }
+      }
+      return list;
+    }
+
+    function startDungeon(dIdx) {
+      const d = state.dungeons[dIdx];
+      if (!d || !d.open) return;
+      syncLineup();
+      if (state.teamIds.length === 0) return alert('Cần ít nhất 1 ma thú trong đội hình chính!');
+      const allies = [...state.teamIds, ...state.benchIds].map(id => {
+        const u = getUnit(id);
+        const st = calcStats(u);
+        return { ref: u, name: u.name, rank: u.rank, level: u.level, element: u.element, skill: u.skill, isBoss: false, atk: st.atk, def: st.def, maxHp: st.hp, hp: st.hp, alive: true };
+      });
+      battle = {
+        dIdx, rankIdx: d.rankIdx, name: d.name, wave: 1, maxWave: 4,
+        allies, enemies: [], paused: false, turn: 0
+      };
+      loadWave();
+      document.getElementById('btnRetreat').disabled = false;
+      logBattle(`🚪 Vào <b>${d.name}</b> [Rank ${RANKS[d.rankIdx]}]`);
+      renderAll();
+    }
+
+    function loadWave() {
+      const raw = buildEnemyWave(battle.rankIdx, battle.wave);
+      battle.enemies = raw.map(u => {
+        const st = calcStats(u);
+        return { ref: u, name: u.name, rank: u.rank, level: u.level, element: u.element, skill: u.skill, isBoss: u.isBoss, atk: st.atk, def: st.def, maxHp: st.hp, hp: st.hp, alive: true };
+      });
+      logBattle(`🌊 Wave ${battle.wave}/${battle.maxWave} xuất hiện!`);
+    }
+
+    function retreatRun() {
+      battle = null;
+      document.getElementById('btnRetreat').disabled = true;
+      logBattle('🏃 Đã rút lui khỏi hầm ngục.');
+      renderAll();
+    }
+
+    function stepBattle() {
+      if (!battle || battle.paused || catchCtx || pendingFullBag) return;
+      const aliveAllies = battle.allies.filter(x => x.alive);
+      const aliveEnemies = battle.enemies.filter(x => x.alive);
+      if (aliveAllies.length === 0) {
+        logBattle('💀 Đội hình thất bại! Hãy nâng cấp hoặc đổi đội hình.');
+        battle = null;
+        document.getElementById('btnRetreat').disabled = true;
+        renderAll();
+        return;
+      }
+      if (aliveEnemies.length === 0) {
+        const rewardGold = Math.floor(80 * Math.pow(1.65, battle.rankIdx) * battle.wave);
+        const rewardStone = Math.max(1, Math.floor((battle.rankIdx + 1) * (battle.wave === 4 ? 3 : 1)));
+        state.gold += rewardGold; state.stone += rewardStone;
+        logBattle(`✅ Dọn Wave ${battle.wave}! Nhận +${fmt(rewardGold)} Vàng, +${rewardStone} Đá.`);
+        const captureCandidate = battle.enemies.find(e => e.isBoss) || battle.enemies[0];
+        if (battle.wave < battle.maxWave) {
+          battle.wave++;
+          openCatchModal(captureCandidate.ref, () => loadWave());
+        } else {
+          state.dungeons[battle.dIdx].open = false;
+          const finishIdx = battle.dIdx;
+          battle = null;
+          document.getElementById('btnRetreat').disabled = true;
+          openCatchModal(captureCandidate.ref, () => {
+            rollDungeons(true);
+            logBattle(`🏆 Chinh phục hoàn tất hầm #${finishIdx + 1}!`);
+          });
+        }
+        renderAll();
+        return;
+      }
+
+      const side = battle.turn % 2 === 0 ? 'ally' : 'enemy';
+      battle.turn++;
+      const attackers = side === 'ally' ? aliveAllies.slice(0, 3) : aliveEnemies.slice(0, 3);
+      const defenders = side === 'ally' ? aliveEnemies : aliveAllies;
+
+      for (const atkU of attackers) {
+        if (!atkU.alive || defenders.every(d => !d.alive)) break;
+        if (atkU.skill.id === 'regen') {
+          atkU.hp = Math.min(atkU.maxHp, atkU.hp + atkU.maxHp * 0.08);
+        }
+        const tgt = defenders[randInt(0, defenders.length - 1)];
+        let mult = elemMult(atkU.element, tgt.element);
+        let crit = false;
+        if (atkU.skill.id === 'crit' && Math.random() < 0.25) { mult *= 2; crit = true; }
+        const effDef = atkU.skill.id === 'pierce' ? tgt.def * 0.65 : tgt.def;
+        const dmg = Math.max(1, atkU.atk * mult - effDef);
+        tgt.hp -= dmg;
+        if (atkU.skill.id === 'vamp') atkU.hp = Math.min(atkU.maxHp, atkU.hp + dmg * 0.12);
+        if (tgt.hp <= 0) {
+          tgt.hp = 0; tgt.alive = false;
+          logBattle(`💥 <b>${atkU.name}</b> hạ <b>${tgt.name}</b>${crit?' (CRIT!)':''}`);
+        } else if (tgt.skill.id === 'thorns') {
+          atkU.hp = Math.max(1, atkU.hp - dmg * 0.15);
+        }
+      }
+      renderBattle();
+    }
+  </script>
+  <script>
+    function rollDungeons(keepOpen = false) {
+      if (!state.dungeons.length) {
+        state.dungeons = RANKS.map((r, idx) => ({
+          rankIdx: idx, name: `Hầm ${r}`, open: idx <= 1
+        }));
+      }
+      state.dungeons.forEach((d, idx) => {
+        if (keepOpen && d.open) return;
+        d.open = Math.random() < OPEN_CHANCE[idx];
+      });
+      if (!state.dungeons.some(d => d.open)) state.dungeons[0].open = true;
+      renderDungeons();
+    }
+
+    function rerollDungeonsPaid() {
+      const cost = 120;
+      if (state.gold < cost) return alert('Không đủ Vàng để roll hầm!');
+      state.gold -= cost;
+      rollDungeons(false);
+      renderRes();
+    }
+
+    function unlockDungeon(idx) {
+      const d = state.dungeons[idx];
+      const cost = openDungeonCost(idx);
+      if (state.gold < cost) return alert('Không đủ Vàng mở chỉ định!');
+      state.gold -= cost;
+      d.open = true;
+      renderDungeons(); renderRes();
+    }
+
+    function rollShop(paid = false) {
+      if (paid) {
+        if (state.gold < state.shopRefreshCost) return alert('Không đủ Vàng làm mới Shop!');
+        state.gold -= state.shopRefreshCost;
+        state.shopRefreshCost = Math.floor(state.shopRefreshCost * 1.25);
+      }
+      state.shop = [];
+      for (let i = 0; i < 6; i++) {
+        const rIdx = clamp(Math.floor(Math.pow(Math.random(), 2.2) * RANKS.length), 0, RANKS.length - 1);
+        state.shop.push({ rankIdx: rIdx, qty: randInt(1, rIdx > 7 ? 2 : 5), price: orbPrice(rIdx) });
+      }
+      renderShop();
+      renderRes();
+    }
+
+    function buyOrb(idx) {
+      const item = state.shop[idx];
+      if (!item || item.qty <= 0) return;
+      if (state.gold < item.price) return alert('Không đủ Vàng mua cầu!');
+      state.gold -= item.price;
+      item.qty--;
+      state.orbs[RANKS[item.rankIdx]] = (state.orbs[RANKS[item.rankIdx]] || 0) + 1;
+      renderShop(); renderRes();
+      if (catchCtx) renderCatchModal();
+    }
+
+    function openCatchModal(targetRef, onDone) {
+      const rIdx = clamp(RANKS.indexOf(targetRef.rank), 0, RANKS.length - 1);
+      catchCtx = {
+        target: { ...targetRef, id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()) },
+        rankIdx: rIdx,
+        retries: 0,
+        pityBonus: 0,
+        onDone
+      };
+      renderCatchModal();
+      document.getElementById('catchModal').classList.add('show');
+    }
+
+    function renderCatchModal() {
+      if (!catchCtx) return;
+      const { target, rankIdx, retries, pityBonus } = catchCtx;
+      const st = calcStats(target);
+      document.getElementById('catchTitle').textContent = target.isBoss ? `👑 Bắt Boss: ${target.name}` : `🎯 Bắt Quái: ${target.name}`;
+      document.getElementById('catchTargetInfo').innerHTML = `
+        <span class="rank-badge" style="background:${RANK_COLORS[target.rank]}">${target.rank}</span>
+        <b>Lv.${fmt(target.level)}</b> • Hệ ${target.element} • ${target.skill.name}<br>
+        <span style="color:var(--muted)">ATK ${fmt(st.atk)} | HP ${fmt(st.hp)} | DEF ${fmt(st.def)} • Pity hiện tại: +${(pityBonus*100).toFixed(1)}%</span>
+      `;
+
+      const list = document.getElementById('catchOrbList');
+      list.innerHTML = '';
+      RANKS.forEach((r, idx) => {
+        const count = state.orbs[r] || 0;
+        const bonus = ORB_BONUS[idx];
+        const chance = clamp(BASE_CATCH[rankIdx] + bonus + pityBonus, 0.01, 0.99);
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        div.innerHTML = `
+          <div><b>Cầu ${r}</b> (x${count})</div>
+          <div style="color:var(--gem)">+${(bonus*100).toFixed(0)}% (trần R: +30%)</div>
+          <div style="color:var(--muted)">Tỉ lệ: <b>${(chance*100).toFixed(1)}%</b></div>
+          <button class="primary" ${count <= 0 ? 'disabled' : ''} onclick="throwOrb(${idx})">Quăng cầu ${r}</button>
+        `;
+        list.appendChild(div);
+      });
+
+      const retryCost = Math.floor(150 * Math.pow(1.75, rankIdx) * (1 + retries * 0.6));
+      const btnRetry = document.getElementById('btnRetryCatch');
+      btnRetry.textContent = `🔁 Thử lại (+5% pity) — ${fmt(retryCost)} Vàng`;
+      btnRetry.disabled = state.gold < retryCost;
+    }
+
+    function throwOrb(orbIdx) {
+      if (!catchCtx) return;
+      const r = RANKS[orbIdx];
+      if ((state.orbs[r] || 0) <= 0) return;
+      state.orbs[r]--;
+      const chance = clamp(BASE_CATCH[catchCtx.rankIdx] + ORB_BONUS[orbIdx] + catchCtx.pityBonus, 0.01, 0.99);
+      if (Math.random() < chance) {
+        const caught = catchCtx.target;
+        caught.isBoss = false;
+        caught.bossMult = 1;
+        const done = catchCtx.onDone;
+        closeCatchModal();
+        logBattle(`🎉 Thu phục thành công <b>${caught.name}</b> [${caught.rank} Lv.${fmt(caught.level)}]!`);
+        addMonsterToBag(caught, done);
+      } else {
+        catchCtx.retries++;
+        catchCtx.pityBonus = Math.min(0.45, catchCtx.pityBonus + 0.05);
+        logBattle(`💨 Cầu ${r} bật ra! Pity tăng lên +${(catchCtx.pityBonus*100).toFixed(1)}%.`);
+        renderCatchModal();
+        renderRes();
+      }
+    }
+
+    function retryCatch() {
+      if (!catchCtx) return;
+      const cost = Math.floor(150 * Math.pow(1.75, catchCtx.rankIdx) * (1 + catchCtx.retries * 0.6));
+      if (state.gold < cost) return;
+      state.gold -= cost;
+      catchCtx.retries++;
+      catchCtx.pityBonus = Math.min(0.45, catchCtx.pityBonus + 0.05);
+      renderCatchModal();
+      renderRes();
+    }
+
+    function skipCatch() {
+      if (!catchCtx) return;
+      const done = catchCtx.onDone;
+      closeCatchModal();
+      if (done) done();
+    }
+
+    function closeCatchModal() {
+      catchCtx = null;
+      document.getElementById('catchModal').classList.remove('show');
+    }
+
+    function addMonsterToBag(u, onDone) {
+      if (state.bag.length < state.bagCap) {
+        state.bag.push(u);
+        syncLineup();
+        renderAll();
+        if (onDone) onDone();
+        return;
+      }
+      pendingFullBag = { unit: u, onDone };
+      document.getElementById('fullBagPending').innerHTML = renderUnitMiniHTML(u);
+      const grid = document.getElementById('fullBagChoices');
+      grid.innerHTML = '';
+      state.bag.forEach((m, i) => {
+        const div = document.createElement('div');
+        div.className = 'bag-item';
+        div.innerHTML = renderUnitMiniHTML(m) + `<button class="warn" onclick="fullBagSwap(${i})">Đổi con này</button>`;
+        grid.appendChild(div);
+      });
+      document.getElementById('fullBagModal').classList.add('show');
+    }
+
+    function finishFullBag(done) {
+      pendingFullBag = null;
+      document.getElementById('fullBagModal').classList.remove('show');
+      syncLineup();
+      renderAll();
+      if (done) done();
+    }
+
+    function fullBagAutoReplace() {
+      if (!pendingFullBag) return;
+      let minIdx = 0;
+      let minScore = Infinity;
+      state.bag.forEach((m, i) => {
+        const st = calcStats(m);
+        const score = RANKS.indexOf(m.rank) * 1e7 + st.atk + st.hp;
+        if (score < minScore) { minScore = score; minIdx = i; }
+      });
+      const old = state.bag[minIdx];
+      state.bag[minIdx] = pendingFullBag.unit;
+      logBattle(`♻️ Tự thay <b>${old.name}</b> bằng <b>${pendingFullBag.unit.name}</b>.`);
+      finishFullBag(pendingFullBag.onDone);
+    }
+
+    function fullBagSwap(idx) {
+      if (!pendingFullBag) return;
+      const old = state.bag[idx];
+      state.bag[idx] = pendingFullBag.unit;
+      logBattle(`🔄 Đổi <b>${old.name}</b> lấy <b>${pendingFullBag.unit.name}</b>.`);
+      finishFullBag(pendingFullBag.onDone);
+    }
+
+    function fullBagRelease() {
+      if (!pendingFullBag) return;
+      const rIdx = RANKS.indexOf(pendingFullBag.unit.rank);
+      state.gold += Math.floor(50 * Math.pow(1.6, rIdx));
+      state.stone += Math.max(1, rIdx + 1);
+      finishFullBag(pendingFullBag.onDone);
+    }
+
+    function upgradeMonster(id) {
+      const u = getUnit(id);
+      if (!u || u.level >= 1e9) return;
+      const cost = upgradeCost(u);
+      if (state.gold < cost.gold || state.stone < cost.stone) return alert('Thiếu Vàng hoặc Đá nâng cấp!');
+      state.gold -= cost.gold;
+      state.stone -= cost.stone;
+      u.level = clamp(u.level + cost.steps, 1, 1e9);
+      const st = calcStats(u);
+      u.maxHp = st.hp; u.hp = st.hp;
+      renderBag(); renderLineupEditor(); renderRes();
+    }
+
+    function sacrificeMonster(id) {
+      if (state.bag.length <= 1) return alert('Phải giữ lại ít nhất 1 ma thú!');
+      const idx = state.bag.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const u = state.bag[idx];
+      const rIdx = RANKS.indexOf(u.rank);
+      state.gold += Math.floor(70 * Math.pow(1.65, rIdx));
+      state.stone += Math.max(1, Math.floor((rIdx + 1) * 1.5));
+      state.bag.splice(idx, 1);
+      syncLineup();
+      renderAll();
+    }
+
+    function salvageTrash() {
+      const trash = state.bag.filter(u => RANKS.indexOf(u.rank) <= 3 && !state.teamIds.includes(u.id));
+      if (!trash.length) return alert('Không có quái rác F–C ngoài đội hình chính để hiến tế.');
+      if (!confirm(`Hiến tế ${trash.length} ma thú F–C lấy Vàng & Đá?`)) return;
+      trash.forEach(u => {
+        const rIdx = RANKS.indexOf(u.rank);
+        state.gold += Math.floor(70 * Math.pow(1.65, rIdx));
+        state.stone += Math.max(1, rIdx + 1);
+      });
+      const trashIds = new Set(trash.map(x => x.id));
+      state.bag = state.bag.filter(x => !trashIds.has(x.id));
+      syncLineup();
+      renderAll();
+    }
+
+    function expandBag() {
+      const cost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
+      if (state.gold < cost) return alert(`Cần ${fmt(cost)} Vàng để mở thêm 1 ô kho!`);
+      state.gold -= cost;
+      state.bagCap++;
+      renderAll();
+    }
+
+    function setRole(id, role) {
+      state.teamIds = state.teamIds.filter(x => x !== id);
+      state.benchIds = state.benchIds.filter(x => x !== id);
+      if (role === 'team' && state.teamIds.length < 3) state.teamIds.push(id);
+      if (role === 'bench' && state.benchIds.length < 3) state.benchIds.push(id);
+      renderLineupEditor(); renderBag();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      ['dungeons','shop','team'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
+      });
+    }
+
+    function toggleAuto() {
+      autoEnabled = !autoEnabled;
+      document.getElementById('btnAuto').textContent = `Auto: ${autoEnabled ? 'ON' : 'OFF'}`;
+    }
+    function toggleSpeed() {
+      speedMult = speedMult === 1 ? 2 : 1;
+      document.getElementById('btnSpeed').textContent = `Tốc độ: ${speedMult}x`;
+      restartLoop();
+    }
+
+    function renderUnitMiniHTML(u) {
+      const st = calcStats(u);
+      return `
+        <div class="unit-top">
+          <span>${u.name} <span class="tag-el">[${u.element}]</span></span>
+          <span class="rank-badge" style="background:${RANK_COLORS[u.rank]}">${u.rank} Lv.${fmt(u.level)}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">${u.skill.name}</div>
+        <div class="stats-mini">
+          <span>ATK ${fmt(st.atk)}</span>
+          <span>HP ${fmt(st.hp)}</span>
+          <span>DEF ${fmt(st.def)}</span>
+        </div>
+      `;
+    }
+
+    function renderRes() {
+      const orbSummary = RANKS.filter(r => state.orbs[r] > 0).map(r => `${r}:${state.orbs[r]}`).join(' ');
+      document.getElementById('resBar').innerHTML = `
+        <div class="pill gold">🪙 Vàng: ${fmt(state.gold)}</div>
+        <div class="pill gem">💎 Đá: ${fmt(state.stone)}</div>
+        <div class="pill">🔮 Cầu: ${orbSummary || 'Trống'}</div>
+      `;
+      const expandCost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
+      document.getElementById('btnExpandBag').textContent = `+1 Ô Kho (${fmt(expandCost)})`;
+      document.getElementById('shopCostLabel').textContent = `Làm mới: ${fmt(state.shopRefreshCost)} Vàng`;
+    }
+
+    function renderBattle() {
+      const allyEl = document.getElementById('allyFront');
+      const enemyEl = document.getElementById('enemyFront');
+      const benchEl = document.getElementById('allyBench');
+      if (!battle) {
+        document.getElementById('battleTitle').textContent = 'Chưa vào hầm ngục';
+        document.getElementById('waveInfo').textContent = '';
+        allyEl.innerHTML = '<div class="slot-empty">Đội chính 3 ô</div>';
+        enemyEl.innerHTML = '<div class="slot-empty">Quái / Boss</div>';
+        benchEl.innerHTML = '<div class="slot-empty">Dự bị 1</div><div class="slot-empty">Dự bị 2</div><div class="slot-empty">Dự bị 3</div>';
+        return;
+      }
+      document.getElementById('battleTitle').textContent = `${battle.name} [Rank ${RANKS[battle.rankIdx]}]`;
+      document.getElementById('waveInfo').textContent = `Wave ${battle.wave}/${battle.maxWave}`;
+
+      const drawSlot = u => {
+        const pct = clamp((u.hp / u.maxHp) * 100, 0, 100);
+        return `
+          <div class="unit-card ${u.alive ? '' : 'dead'} ${u.isBoss ? 'active' : ''}">
+            <div class="unit-top">
+              <span>${u.isBoss ? '👑 ' : ''}${u.name} <span class="tag-el">[${u.element}]</span></span>
+              <span class="rank-badge" style="background:${RANK_COLORS[u.rank]}">${u.rank} Lv.${fmt(u.level)}</span>
+            </div>
+            <div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>
+            <div class="stats-mini">
+              <span>ATK ${fmt(u.atk)}</span>
+              <span>HP ${fmt(u.hp)}/${fmt(u.maxHp)}</span>
+              <span>DEF ${fmt(u.def)}</span>
+            </div>
+          </div>
+        `;
+      };
+      allyEl.innerHTML = battle.allies.slice(0, 3).map(drawSlot).join('');
+      enemyEl.innerHTML = battle.enemies.slice(0, 3).map(drawSlot).join('');
+      const bench = battle.allies.slice(3, 6);
+      benchEl.innerHTML = [0,1,2].map(i => bench[i] ? drawSlot(bench[i]) : '<div class="slot-empty">Trống</div>').join('');
+    }
+
+    function renderDungeons() {
+      const el = document.getElementById('dungeonList');
+      el.innerHTML = '';
+      state.dungeons.forEach((d, idx) => {
+        const bossRank = RANKS[clamp(idx + 2, 0, RANKS.length - 1)];
+        const cost = openDungeonCost(idx);
+        const div = document.createElement('div');
+        div.className = `d-item ${d.open ? 'open' : ''}`;
+        div.innerHTML = `
+          <div class="unit-top">
+            <span>${d.name}</span>
+            <span class="rank-badge" style="background:${RANK_COLORS[RANKS[idx]]}">${RANKS[idx]}</span>
+          </div>
+          <div style="color:var(--muted)">Trạng thái: <b>${d.open ? 'MỞ' : 'ĐÓNG'}</b> • Boss: <b>${bossRank}</b> • Tự mở: ${(OPEN_CHANCE[idx]*100).toFixed(1)}%</div>
+          ${d.open
+            ? `<button class="ok" onclick="startDungeon(${idx})">⚔️ Vào hầm</button>`
+            : `<button class="warn" onclick="unlockDungeon(${idx})">🔓 Mở chỉ định (${fmt(cost)} Vàng)</button>`
+          }
+        `;
+        el.appendChild(div);
+      });
+    }
+
+    function renderShop() {
+      const el = document.getElementById('shopList');
+      el.innerHTML = '';
+      state.shop.forEach((item, idx) => {
+        const r = RANKS[item.rankIdx];
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        div.innerHTML = `
+          <div class="unit-top">
+            <span>Cầu ${r}</span>
+            <span class="rank-badge" style="background:${RANK_COLORS[r]}">+${(ORB_BONUS[item.rankIdx]*100).toFixed(0)}%</span>
+          </div>
+          <div style="color:var(--muted)">SL: ${item.qty} • Giá: <span style="color:var(--gold)">${fmt(item.price)}</span></div>
+          <button onclick="buyOrb(${idx})" ${item.qty <= 0 ? 'disabled' : ''}>Mua</button>
+        `;
+        el.appendChild(div);
+      });
+    }
+
+    function renderLineupEditor() {
+      syncLineup();
+      const el = document.getElementById('lineupEditor');
+      const section = (title, ids, role) => `
+        <div style="margin-bottom:10px">
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px">${title} (${ids.length}/3)</div>
+          <div class="bag-grid">
+            ${ids.map(id => {
+              const u = getUnit(id);
+              return `<div class="bag-item">${renderUnitMiniHTML(u)}<div class="row-actions">
+                ${role !== 'team' ? `<button onclick="setRole('${id}','team')">Chính</button>` : ''}
+                ${role !== 'bench' ? `<button onclick="setRole('${id}','bench')">Dự bị</button>` : ''}
+                <button onclick="setRole('${id}','bag')">Cất</button>
+              </div></div>`;
+            }).join('') || '<div class="slot-empty">Trống</div>'}
+          </div>
+        </div>
+      `;
+      el.innerHTML = section('Đội hình chính', state.teamIds, 'team') + section('Dự bị', state.benchIds, 'bench');
+    }
+
+    function renderBag() {
+      document.getElementById('bagCount').textContent = `${state.bag.length}/${state.bagCap}`;
+      const el = document.getElementById('bagGrid');
+      el.innerHTML = '';
+      state.bag.forEach(u => {
+        const c = upgradeCost(u);
+        const inTeam = state.teamIds.includes(u.id);
+        const inBench = state.benchIds.includes(u.id);
+        const div = document.createElement('div');
+        div.className = 'bag-item';
+        div.innerHTML = `
+          ${renderUnitMiniHTML(u)}
+          <div style="font-size:11px;color:var(--gold)">${inTeam ? '★ Đang chính' : inBench ? '◆ Dự bị' : 'Trong kho'}</div>
+          <div class="row-actions">
+            <button class="ok" onclick="upgradeMonster('${u.id}')">+${fmt(c.steps)} Lv (${fmt(c.gold)}🪙/${c.stone}💎)</button>
+            ${!inTeam ? `<button onclick="setRole('${u.id}','team')">Chính</button>` : ''}
+            ${!inTeam && !inBench ? `<button onclick="setRole('${u.id}','bench')">Dự bị</button>` : ''}
+            ${!inTeam ? `<button class="warn" onclick="sacrificeMonster('${u.id}')">Hiến tế</button>` : ''}
+          </div>
+        `;
+        el.appendChild(div);
+      });
+    }
+
+    function renderAll() {
+      renderRes(); renderBattle(); renderDungeons(); renderShop(); renderLineupEditor(); renderBag();
+    }
+
+    function openStarterModal() {
+      const grid = document.getElementById('starterGrid');
+      const picks = [
+        { el:'Hỏa', name:'Hỏa Linh Starter' },
+        { el:'Thủy', name:'Thủy Long Starter' },
+        { el:'Mộc', name:'Mộc Thú Starter' }
+      ];
+      grid.innerHTML = picks.map((p, i) => {
+        const u = createMonster(0, false, true, 1);
+        u.element = p.el; u.name = p.name;
+        const st = calcStats(u);
+        return `
+          <div class="bag-item">
+            <div class="unit-top"><span>${u.name}</span><span class="rank-badge">Starter Lv.25</span></div>
+            <div class="tag-el">Hệ ${u.element} • ${u.skill.name}</div>
+            <div class="stats-mini"><span>ATK ${fmt(st.atk)}</span><span>HP ${fmt(st.hp)}</span><span>DEF ${fmt(st.def)}</span></div>
+            <button class="primary" onclick="pickStarter(${i})">Chọn con này</button>
+          </div>
+        `;
+      }).join('');
+      window._starterPicks = picks;
+      document.getElementById('starterModal').classList.add('show');
+    }
+
+    function pickStarter(i) {
+      const p = window._starterPicks[i];
+      const u = createMonster(0, false, true, 1);
+      u.element = p.el; u.name = p.name;
+      state.bag = [u];
+      state.teamIds = [u.id];
+      state.orbs.F = 5;
+      state.starterPicked = true;
+      document.getElementById('starterModal').classList.remove('show');
+      rollDungeons(false);
+      rollShop(false);
+      saveGame();
+      renderAll();
+    }
+
+    function saveGame() {
+      localStorage.setItem('rgate_save_v1', JSON.stringify(state));
+      logBattle('💾 Đã lưu tiến trình.');
+    }
+
+    function resetSave() {
+      if (!confirm('Xóa toàn bộ dữ liệu và chọn lại Starter?')) return;
+      localStorage.removeItem('rgate_save_v1');
+      location.reload();
+    }
+
+    function restartLoop() {
+      if (loopTimer) clearInterval(loopTimer);
+      loopTimer = setInterval(() => {
+        if (autoEnabled && battle) stepBattle();
+      }, speedMult === 2 ? 420 : 850);
+    }
+
+    (function init() {
+      const saved = localStorage.getItem('rgate_save_v1');
+      if (saved) {
+        try { state = { ...state, ...JSON.parse(saved) }; } catch {}
+      }
+      if (!state.dungeons.length) rollDungeons(false);
+      if (!state.shop.length) rollShop(false);
+      syncLineup();
+      renderAll();
+      restartLoop();
+      if (!state.starterPicked || state.bag.length === 0) openStarterModal();
+    })();
+  </script>
+</body>
+</html>
