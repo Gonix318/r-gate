@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>R-Gate — 3v3 Dungeon & Orb Catch</title>
+  <title>R-Gate — 3v3 Dungeon, Orb Catch & Gear</title>
   <style>
     :root {
       --bg: #0c0f17;
@@ -40,8 +40,8 @@
     }
     .pill.gold { color: var(--gold); }
     .pill.gem { color: var(--gem); }
-    .wrap { max-width: 1360px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
-    .grid-main { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+    .grid-main { display: grid; grid-template-columns: 1.32fr 1.05fr; gap: 14px; }
     @media (max-width: 980px) { .grid-main { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
@@ -91,7 +91,7 @@
       border-radius: 8px; padding: 8px; font-size: 12px; line-height: 1.45; margin-top: 10px;
     }
     .dungeon-list, .shop-list, .bag-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px;
       max-height: 360px; overflow-y: auto;
     }
     .d-item, .shop-item, .bag-item {
@@ -114,6 +114,11 @@
     @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
     .row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
     .tag-el { font-size: 11px; color: var(--gem); }
+    .eq-selects { display: grid; gap: 4px; margin-top: 2px; }
+    .eq-selects select {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px; font-size: 11px;
+    }
   </style>
 </head>
 <body>
@@ -155,13 +160,13 @@
       <div class="card">
         <div class="tabs">
           <button class="active" data-tab="dungeons" onclick="switchTab('dungeons')">🏰 Hầm Ngục</button>
-          <button data-tab="shop" onclick="switchTab('shop')">🔮 Shop Cầu</button>
+          <button data-tab="shop" onclick="switchTab('shop')">🔮 Shop</button>
           <button data-tab="team" onclick="switchTab('team')">🛡️ Đội Hình</button>
           <button class="ok" onclick="autoBestLineup()" style="margin-left:auto">⚡ Đội hình mạnh nhất</button>
         </div>
         <div id="tab-dungeons">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--muted)">
-            <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = Rank hầm +1 hoặc +2.</span>
+            <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = +1~+2 rank.</span>
             <button onclick="rerollDungeonsPaid()">Roll lại (120🪙)</button>
           </div>
           <div class="dungeon-list" id="dungeonList"></div>
@@ -171,11 +176,14 @@
             <span id="shopCostLabel" style="color:var(--muted)">Làm mới shop</span>
             <button onclick="rollShop(true)">🔄 Làm mới Shop</button>
           </div>
+          <div style="font-size:12px;font-weight:700;color:var(--gem);margin-bottom:4px">🔮 Cầu Thu Phục (trần +30%)</div>
           <div class="shop-list" id="shopList"></div>
+          <div style="font-size:12px;font-weight:700;color:var(--gold);margin:10px 0 4px">⚔️ Trang Bị (Vũ khí / Phòng thủ / Sinh mệnh)</div>
+          <div class="shop-list" id="equipShopList"></div>
         </div>
         <div id="tab-team" style="display:none">
           <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
-            Bấm <b>Chính / Dự bị / Cất</b> để đổi vị trí, hoặc dùng <b>Đội hình mạnh nhất</b>.
+            Đổi vị trí và đeo <b>Vũ khí / Phòng thủ / Sinh mệnh</b> cho từng ma thú.
           </div>
           <div id="lineupEditor"></div>
         </div>
@@ -184,7 +192,7 @@
 
     <div class="card">
       <h3>
-        <span>🎒 Kho Ma Thú (<span id="bagCount">0/8</span>)</span>
+        <span>🎒 Kho Ma Thú (<span id="bagCount">0/8</span>) • Đồ đang có: <span id="equipCount">0</span></span>
         <div class="row-actions">
           <button class="ok" onclick="autoBestLineup()">⚡ Đội hình mạnh nhất</button>
           <button id="btnExpandBag" onclick="expandBag()">+1 Ô Kho</button>
@@ -247,6 +255,33 @@
     const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015, 0.008, 0.004];
     const ORB_BONUS = [0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.30, 0.30, 0.30];
 
+    const EQUIP_DEFS = [
+      // Vũ khí (ATK)
+      { id:'sword', name:'Kiếm', slot:'weapon', minR:0, maxR:13, atk:18, hp:0, def:0 },
+      { id:'axe', name:'Rìu', slot:'weapon', minR:0, maxR:13, atk:26, hp:0, def:0 },
+      { id:'bow', name:'Cung Tinh Linh', slot:'weapon', minR:2, maxR:13, atk:22, hp:0, def:6 },
+      { id:'mag_gun', name:'Súng Ma Lực', slot:'weapon', minR:5, maxR:13, atk:45, hp:0, def:0 },
+      { id:'domain_circle', name:'Thiên Địa Ma Pháp Trận', slot:'weapon', minR:7, maxR:13, atk:75, hp:120, def:8 },
+      { id:'void_scythe', name:'Lưỡi Hái Hư Không', slot:'weapon', minR:12, maxR:13, atk:115, hp:0, def:0 },
+
+      // Phòng thủ (DEF)
+      { id:'boots', name:'Giày', slot:'armor', minR:0, maxR:13, atk:0, hp:30, def:6 },
+      { id:'armor', name:'Giáp Chiến', slot:'armor', minR:1, maxR:13, atk:0, hp:60, def:12 },
+      { id:'energy_shield', name:'Khiên Năng Lượng', slot:'armor', minR:5, maxR:13, atk:0, hp:90, def:24 },
+      { id:'magic_shield', name:'Khiên Ma Lực', slot:'armor', minR:6, maxR:13, atk:0, hp:140, def:34 },
+      { id:'immortal_plate', name:'Thánh Giáp Bất Diệt', slot:'armor', minR:10, maxR:13, atk:0, hp:260, def:52 },
+
+      // Sinh mệnh / Thuốc (HP)
+      { id:'pot_s', name:'Bình Thuốc Cỡ Tiểu', slot:'hp', minR:0, maxR:13, atk:0, hp:90, def:0 },
+      { id:'pot_m', name:'Bình Thuốc Cỡ Trung', slot:'hp', minR:0, maxR:13, atk:0, hp:150, def:0 },
+      { id:'pot_l', name:'Bình Thuốc Cỡ Đại', slot:'hp', minR:1, maxR:13, atk:0, hp:240, def:0 },
+      { id:'mana_pot', name:'Bình Ma Lực', slot:'hp', minR:2, maxR:13, atk:12, hp:210, def:0 },
+      { id:'elixir_life', name:'Thuốc Trường Sinh', slot:'hp', minR:5, maxR:13, atk:0, hp:520, def:0 },
+      { id:'elixir_immortal', name:'Thuốc Bất Tử', slot:'hp', minR:6, maxR:13, atk:0, hp:850, def:0 },
+      { id:'ancient_blood', name:'Huyết Thánh Cổ Đại', slot:'hp', minR:9, maxR:13, atk:0, hp:1300, def:18 }
+    ];
+    const SLOT_LABEL = { weapon:'⚔️ Vũ khí', armor:'🛡️ Phòng thủ', hp:'🧪 Sinh mệnh' };
+
     const ELEMENTS = ['Hỏa', 'Mộc', 'Thủy', 'Quang', 'Ám'];
     const SKILLS = [
       { id:'vamp', name:'Hút máu 12%' },
@@ -284,13 +319,40 @@
       return 1;
     }
 
+    function calcEquipBonus(eq) {
+      if (!eq) return { atk: 0, hp: 0, def: 0 };
+      const def = EQUIP_DEFS.find(x => x.id === eq.defId);
+      if (!def) return { atk: 0, hp: 0, def: 0 };
+      const mult = Math.pow(1.48, eq.rankIdx);
+      return {
+        atk: Math.floor(def.atk * mult),
+        hp: Math.floor(def.hp * mult),
+        def: Math.floor(def.def * mult)
+      };
+    }
+
+    function equipPrice(def, rIdx) {
+      const tierPower = def.atk * 2.2 + def.hp * 0.45 + def.def * 3.5;
+      return Math.floor(tierPower * Math.pow(1.9, rIdx) * 3.5);
+    }
+
     function calcStats(u) {
       const rIdx = u.isStarter ? 0 : Math.max(0, RANKS.indexOf(u.rank));
       const rankScale = Math.pow(1.42, rIdx) * (u.isStarter ? 1.35 : 1) * (u.bossMult || 1);
       const lvScale = 1 + Math.pow(u.level, 0.72) * 0.14;
-      const atk = Math.max(5, u.baseAtk * rankScale * lvScale);
-      const hp = Math.max(40, u.baseHp * rankScale * lvScale * (u.isBoss ? 1.8 : 1));
-      const def = Math.max(0, u.baseDef * rankScale * (1 + Math.pow(u.level, 0.52) * 0.08));
+      let atk = Math.max(5, u.baseAtk * rankScale * lvScale);
+      let hp = Math.max(40, u.baseHp * rankScale * lvScale * (u.isBoss ? 1.8 : 1));
+      let def = Math.max(0, u.baseDef * rankScale * (1 + Math.pow(u.level, 0.52) * 0.08));
+
+      if (u.equips) {
+        ['weapon', 'armor', 'hp'].forEach(slot => {
+          const eqId = u.equips[slot];
+          if (!eqId) return;
+          const eq = (state.equips || []).find(x => x.id === eqId);
+          const b = calcEquipBonus(eq);
+          atk += b.atk; hp += b.hp; def += b.def;
+        });
+      }
       return { atk, hp, def };
     }
 
@@ -314,6 +376,7 @@
         id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()),
         name, rank: RANKS[rankIdx], level, element, skill,
         isBoss, isStarter, bossMult,
+        equips: { weapon: null, armor: null, hp: null },
         baseAtk: rand(12, 22), baseHp: rand(80, 130), baseDef: rand(2, 7)
       };
       const st = calcStats(unit);
@@ -329,18 +392,15 @@
       teamIds: [],
       benchIds: [],
       orbs: Object.fromEntries(RANKS.map(r => [r, 0])),
+      equips: [],
+      equipShop: [],
       dungeons: [],
       shop: [],
       shopRefreshCost: 150,
       starterPicked: false
     };
 
-    let battle = null;
-    let autoEnabled = false;
-    let speedMult = 1;
-    let loopTimer = null;
-    let catchCtx = null;
-    let pendingFullBag = null;
+    let battle = null, autoEnabled = false, speedMult = 1, loopTimer = null, catchCtx = null, pendingFullBag = null;
 
     function logBattle(msg) {
       const el = document.getElementById('battleLog');
@@ -411,10 +471,7 @@
         const st = calcStats(u);
         return { ref: u, name: u.name, rank: u.rank, level: u.level, element: u.element, skill: u.skill, isBoss: false, atk: st.atk, def: st.def, maxHp: st.hp, hp: st.hp, alive: true };
       });
-      battle = {
-        dIdx, rankIdx: d.rankIdx, name: d.name, wave: 1, maxWave: 4,
-        allies, enemies: [], paused: false, turn: 0
-      };
+      battle = { dIdx, rankIdx: d.rankIdx, name: d.name, wave: 1, maxWave: 4, allies, enemies: [], paused: false, turn: 0 };
       loadWave();
       document.getElementById('btnRetreat').disabled = false;
       logBattle(`🚪 Vào <b>${d.name}</b> [Rank ${RANKS[d.rankIdx]}]`);
@@ -447,7 +504,7 @@
       const aliveAllies = battle.allies.filter(x => x.alive);
       const aliveEnemies = battle.enemies.filter(x => x.alive);
       if (aliveAllies.length === 0) {
-        logBattle('💀 Đội hình thất bại! Hãy nâng cấp hoặc đổi đội hình.');
+        logBattle('💀 Đội hình thất bại! Hãy nâng cấp, đeo trang bị hoặc đổi đội hình.');
         battle = null;
         document.getElementById('btnRetreat').disabled = true;
         renderAll();
@@ -510,6 +567,10 @@
         if (keepOpen && d.open) return;
         d.open = Math.random() < OPEN_CHANCE[idx];
       });
+      const lowPool = state.dungeons.filter(d => d.rankIdx <= 3);
+      if (lowPool.length && !lowPool.some(d => d.open)) {
+        lowPool[randInt(0, lowPool.length - 1)].open = true;
+      }
       if (!state.dungeons.some(d => d.open)) state.dungeons[0].open = true;
       renderDungeons();
     }
@@ -526,9 +587,22 @@
       const d = state.dungeons[idx];
       const cost = openDungeonCost(idx);
       if (state.gold < cost) return alert('Không đủ Vàng mở chỉ định!');
-      state.gold -= cost;
-      d.open = true;
+      state.gold -= cost; d.open = true;
       renderDungeons(); renderRes();
+    }
+
+    function rollEquipShop() {
+      state.equipShop = [];
+      for (let i = 0; i < 6; i++) {
+        const rIdx = clamp(Math.floor(Math.pow(Math.random(), 2.0) * RANKS.length), 0, RANKS.length - 1);
+        const pool = EQUIP_DEFS.filter(d => rIdx >= d.minR && rIdx <= d.maxR);
+        if (!pool.length) continue;
+        const def = pool[randInt(0, pool.length - 1)];
+        state.equipShop.push({
+          defId: def.id, name: def.name, slot: def.slot, rankIdx: rIdx,
+          price: equipPrice(def, rIdx), sold: false
+        });
+      }
     }
 
     function rollShop(paid = false) {
@@ -542,6 +616,7 @@
         const rIdx = clamp(Math.floor(Math.pow(Math.random(), 2.2) * RANKS.length), 0, RANKS.length - 1);
         state.shop.push({ rankIdx: rIdx, qty: randInt(1, rIdx > 7 ? 2 : 5), price: orbPrice(rIdx) });
       }
+      rollEquipShop();
       renderShop(); renderRes();
     }
 
@@ -549,17 +624,41 @@
       const item = state.shop[idx];
       if (!item || item.qty <= 0) return;
       if (state.gold < item.price) return alert('Không đủ Vàng mua cầu!');
-      state.gold -= item.price;
-      item.qty--;
+      state.gold -= item.price; item.qty--;
       state.orbs[RANKS[item.rankIdx]] = (state.orbs[RANKS[item.rankIdx]] || 0) + 1;
       renderShop(); renderRes();
       if (catchCtx) renderCatchModal();
     }
 
+    function buyEquip(idx) {
+      const item = state.equipShop[idx];
+      if (!item || item.sold) return;
+      if (state.gold < item.price) return alert('Không đủ Vàng mua trang bị!');
+      state.gold -= item.price; item.sold = true;
+      state.equips.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()),
+        defId: item.defId, name: item.name, slot: item.slot, rankIdx: item.rankIdx
+      });
+      logBattle(`🛍️ Đã mua <b>${item.name} [${RANKS[item.rankIdx]}]</b>`);
+      renderAll();
+    }
+
+    function equipToUnit(unitId, slot, equipId) {
+      const u = getUnit(unitId);
+      if (!u) return;
+      u.equips = u.equips || { weapon: null, armor: null, hp: null };
+      if (equipId) {
+        state.bag.forEach(m => { if (m.equips && m.equips[slot] === equipId) m.equips[slot] = null; });
+      }
+      u.equips[slot] = equipId || null;
+      const st = calcStats(u); u.maxHp = st.hp; u.hp = st.hp;
+      renderAll();
+    }
+
     function openCatchModal(targetRef, onDone) {
       const rIdx = clamp(RANKS.indexOf(targetRef.rank), 0, RANKS.length - 1);
       catchCtx = {
-        target: { ...targetRef, id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()) },
+        target: { ...targetRef, id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()), equips: { weapon:null, armor:null, hp:null } },
         rankIdx: rIdx, retries: 0, pityBonus: 0, onDone
       };
       renderCatchModal();
@@ -623,8 +722,7 @@
       if (!catchCtx) return;
       const cost = Math.floor(150 * Math.pow(1.75, catchCtx.rankIdx) * (1 + catchCtx.retries * 0.6));
       if (state.gold < cost) return;
-      state.gold -= cost;
-      catchCtx.retries++;
+      state.gold -= cost; catchCtx.retries++;
       catchCtx.pityBonus = Math.min(0.45, catchCtx.pityBonus + 0.05);
       renderCatchModal(); renderRes();
     }
@@ -670,10 +768,7 @@
     function fullBagAutoReplace() {
       if (!pendingFullBag) return;
       let minIdx = 0, minScore = Infinity;
-      state.bag.forEach((m, i) => {
-        const score = powerScore(m);
-        if (score < minScore) { minScore = score; minIdx = i; }
-      });
+      state.bag.forEach((m, i) => { const s = powerScore(m); if (s < minScore) { minScore = s; minIdx = i; } });
       const old = state.bag[minIdx];
       state.bag[minIdx] = pendingFullBag.unit;
       logBattle(`♻️ Tự thay <b>${old.name}</b> bằng <b>${pendingFullBag.unit.name}</b>.`);
@@ -779,6 +874,19 @@
       `;
     }
 
+    function renderEquipSelectors(u) {
+      u.equips = u.equips || { weapon: null, armor: null, hp: null };
+      return `<div class="eq-selects">` + ['weapon', 'armor', 'hp'].map(slot => {
+        const owned = (state.equips || []).filter(e => e.slot === slot);
+        const opts = owned.map(e => {
+          const b = calcEquipBonus(e);
+          const tag = b.atk ? `+${fmt(b.atk)} ATK` : b.def ? `+${fmt(b.def)} DEF` : `+${fmt(b.hp)} HP`;
+          return `<option value="${e.id}" ${u.equips[slot] === e.id ? 'selected' : ''}>${e.name} [${RANKS[e.rankIdx]}] (${tag})</option>`;
+        }).join('');
+        return `<select onchange="equipToUnit('${u.id}','${slot}',this.value)"><option value="">-- ${SLOT_LABEL[slot]} --</option>${opts}</select>`;
+      }).join('') + `</div>`;
+    }
+
     function renderRes() {
       const orbSummary = RANKS.filter(r => state.orbs[r] > 0).map(r => `${r}:${state.orbs[r]}`).join(' ');
       document.getElementById('resBar').innerHTML = `
@@ -789,6 +897,7 @@
       const expandCost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
       document.getElementById('btnExpandBag').textContent = `+1 Ô Kho (${fmt(expandCost)})`;
       document.getElementById('shopCostLabel').textContent = `Làm mới: ${fmt(state.shopRefreshCost)} Vàng`;
+      document.getElementById('equipCount').textContent = (state.equips || []).length;
     }
 
     function renderBattle() {
@@ -805,7 +914,6 @@
       }
       document.getElementById('battleTitle').textContent = `${battle.name} [Rank ${RANKS[battle.rankIdx]}]`;
       document.getElementById('waveInfo').textContent = `Wave ${battle.wave}/${battle.maxWave}`;
-
       const drawSlot = u => {
         const pct = clamp((u.hp / u.maxHp) * 100, 0, 100);
         return `
@@ -815,9 +923,7 @@
               <span class="rank-badge" style="background:${RANK_COLORS[u.rank] || '#cbd5e1'}">${u.rank} Lv.${fmt(u.level)}</span>
             </div>
             <div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>
-            <div class="stats-mini">
-              <span>ATK ${fmt(u.atk)}</span><span>HP ${fmt(u.hp)}/${fmt(u.maxHp)}</span><span>DEF ${fmt(u.def)}</span>
-            </div>
+            <div class="stats-mini"><span>ATK ${fmt(u.atk)}</span><span>HP ${fmt(u.hp)}/${fmt(u.maxHp)}</span><span>DEF ${fmt(u.def)}</span></div>
           </div>
         `;
       };
@@ -836,11 +942,8 @@
         const div = document.createElement('div');
         div.className = `d-item ${d.open ? 'open' : ''}`;
         div.innerHTML = `
-          <div class="unit-top">
-            <span>${d.name}</span>
-            <span class="rank-badge" style="background:${RANK_COLORS[RANKS[idx]]}">${RANKS[idx]}</span>
-          </div>
-          <div style="color:var(--muted)">Trạng thái: <b>${d.open ? 'MỞ' : 'ĐÓNG'}</b> • Boss: +1~+2 (tối đa <b>${rMax}</b>) • Tự mở: ${(OPEN_CHANCE[idx]*100).toFixed(2)}%</div>
+          <div class="unit-top"><span>${d.name}</span><span class="rank-badge" style="background:${RANK_COLORS[RANKS[idx]]}">${RANKS[idx]}</span></div>
+          <div style="color:var(--muted)">Trạng thái: <b>${d.open ? 'MỞ' : 'ĐÓNG'}</b> • Boss tối đa: <b>${rMax}</b> • Tự mở: ${(OPEN_CHANCE[idx]*100).toFixed(2)}%</div>
           ${d.open
             ? `<button class="ok" onclick="startDungeon(${idx})">⚔️ Vào hầm</button>`
             : `<button class="warn" onclick="unlockDungeon(${idx})">🔓 Mở chỉ định (${fmt(cost)} Vàng)</button>`
@@ -858,14 +961,28 @@
         const div = document.createElement('div');
         div.className = 'shop-item';
         div.innerHTML = `
-          <div class="unit-top">
-            <span>Cầu ${r}</span>
-            <span class="rank-badge" style="background:${RANK_COLORS[r]}">+${(ORB_BONUS[item.rankIdx]*100).toFixed(0)}%</span>
-          </div>
+          <div class="unit-top"><span>Cầu ${r}</span><span class="rank-badge" style="background:${RANK_COLORS[r]}">+${(ORB_BONUS[item.rankIdx]*100).toFixed(0)}%</span></div>
           <div style="color:var(--muted)">SL: ${item.qty} • Giá: <span style="color:var(--gold)">${fmt(item.price)}</span></div>
           <button onclick="buyOrb(${idx})" ${item.qty <= 0 ? 'disabled' : ''}>Mua</button>
         `;
         el.appendChild(div);
+      });
+
+      const eqEl = document.getElementById('equipShopList');
+      eqEl.innerHTML = '';
+      (state.equipShop || []).forEach((item, idx) => {
+        const r = RANKS[item.rankIdx];
+        const b = calcEquipBonus(item);
+        const statTxt = [b.atk ? `ATK +${fmt(b.atk)}` : '', b.hp ? `HP +${fmt(b.hp)}` : '', b.def ? `DEF +${fmt(b.def)}` : ''].filter(Boolean).join(' • ');
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        div.innerHTML = `
+          <div class="unit-top"><span>${item.name}</span><span class="rank-badge" style="background:${RANK_COLORS[r]}">${r}</span></div>
+          <div style="font-size:11px;color:var(--gem)">${SLOT_LABEL[item.slot]} • ${statTxt}</div>
+          <div style="color:var(--muted)">Giá: <span style="color:var(--gold)">${fmt(item.price)}</span></div>
+          <button onclick="buyEquip(${idx})" ${item.sold ? 'disabled' : ''}>${item.sold ? 'Đã mua' : 'Mua'}</button>
+        `;
+        eqEl.appendChild(div);
       });
     }
 
@@ -878,7 +995,7 @@
           <div class="bag-grid">
             ${ids.map(id => {
               const u = getUnit(id);
-              return `<div class="bag-item">${renderUnitMiniHTML(u)}<div class="row-actions">
+              return `<div class="bag-item">${renderUnitMiniHTML(u)}${renderEquipSelectors(u)}<div class="row-actions">
                 ${role !== 'team' ? `<button onclick="setRole('${id}','team')">Chính</button>` : ''}
                 ${role !== 'bench' ? `<button onclick="setRole('${id}','bench')">Dự bị</button>` : ''}
                 <button onclick="setRole('${id}','bag')">Cất</button>
@@ -964,9 +1081,7 @@
 
     function restartLoop() {
       if (loopTimer) clearInterval(loopTimer);
-      loopTimer = setInterval(() => {
-        if (autoEnabled && battle) stepBattle();
-      }, speedMult === 2 ? 420 : 850);
+      loopTimer = setInterval(() => { if (autoEnabled && battle) stepBattle(); }, speedMult === 2 ? 420 : 850);
     }
 
     (function init() {
@@ -976,6 +1091,7 @@
       }
       state.orbs = state.orbs || {};
       RANKS.forEach(r => { if (typeof state.orbs[r] !== 'number') state.orbs[r] = 0; });
+      if (!Array.isArray(state.equips)) state.equips = [];
       if (!state.dungeons.length) rollDungeons(false);
       else if (state.dungeons.length < RANKS.length) {
         for (let i = state.dungeons.length; i < RANKS.length; i++) {
@@ -983,6 +1099,7 @@
         }
       }
       if (!state.shop.length) rollShop(false);
+      else if (!Array.isArray(state.equipShop) || !state.equipShop.length) rollEquipShop();
       syncLineup(); renderAll(); restartLoop();
       if (!state.starterPicked || state.bag.length === 0) openStarterModal();
     })();
