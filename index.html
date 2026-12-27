@@ -126,7 +126,7 @@
     <div class="brand">⚔️ R-GATE <span style="font-size:12px;color:var(--muted);font-weight:500">3v3 + 3 Dự bị • F→LR • 1→1e9</span></div>
     <div class="res-bar" id="resBar"></div>
     <div class="row-actions">
-      <button onclick="rollDungeons(false)">🎲 Roll Hầm</button>
+      <button class="ok" onclick="rollDungeons(false)">🎲 Roll Hầm (Free)</button>
       <button onclick="saveGame()">💾 Lưu</button>
       <button class="warn" onclick="resetSave()">Reset</button>
     </div>
@@ -167,14 +167,14 @@
         <div id="tab-dungeons">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--muted)">
             <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = +1~+2 rank.</span>
-            <button onclick="rerollDungeonsPaid()">Roll lại (120🪙)</button>
+            <button class="ok" onclick="rerollDungeonsPaid()">Roll lại (Free)</button>
           </div>
           <div class="dungeon-list" id="dungeonList"></div>
         </div>
         <div id="tab-shop" style="display:none">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px">
-            <span id="shopCostLabel" style="color:var(--muted)">Làm mới shop</span>
-            <button onclick="rollShop(true)">🔄 Làm mới Shop</button>
+            <span id="shopCostLabel" style="color:var(--ok)">Làm mới: Miễn phí</span>
+            <button class="ok" onclick="rollShop(true)">🔄 Làm mới Shop (Free)</button>
           </div>
           <div style="font-size:12px;font-weight:700;color:var(--gem);margin-bottom:4px">🔮 Cầu Thu Phục (trần +30%)</div>
           <div class="shop-list" id="shopList"></div>
@@ -196,6 +196,7 @@
         <div class="row-actions">
           <button class="ok" onclick="autoBestLineup()">⚡ Đội hình mạnh nhất</button>
           <button id="btnExpandBag" onclick="expandBag()">+1 Ô Kho</button>
+          <button class="warn" onclick="sellLowestRankEquips()">💸 Bán đồ rank yếu nhất</button>
           <button class="warn" onclick="salvageTrash()">🔥 Hiến tế F–C</button>
         </div>
       </h3>
@@ -255,12 +256,9 @@
     const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015, 0.008, 0.004];
     const ORB_BONUS = [0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.30, 0.30, 0.30];
 
-    // Hệ số % theo bậc Rank (từ F = 1.00 đến LR = 11.50)
     const RANK_PCT_MULT = [1.0, 1.25, 1.55, 1.9, 2.3, 2.8, 3.4, 4.1, 4.9, 5.8, 6.9, 8.2, 9.7, 11.5];
 
-    // Thông số % gốc tại rank thấp nhất (minR) của từng trang bị
     const EQUIP_DEFS = [
-      // Vũ khí (% ATK, kèm % HP/DEF nếu có)
       { id:'sword', name:'Kiếm', slot:'weapon', minR:0, maxR:13, atkPct:8, hpPct:0, defPct:0 },
       { id:'axe', name:'Rìu', slot:'weapon', minR:0, maxR:13, atkPct:12, hpPct:0, defPct:0 },
       { id:'bow', name:'Cung Tinh Linh', slot:'weapon', minR:2, maxR:13, atkPct:15, hpPct:0, defPct:5 },
@@ -268,14 +266,12 @@
       { id:'domain_circle', name:'Thiên Địa Ma Pháp Trận', slot:'weapon', minR:7, maxR:13, atkPct:70, hpPct:25, defPct:15 },
       { id:'void_scythe', name:'Lưỡi Hái Hư Không', slot:'weapon', minR:12, maxR:13, atkPct:210, hpPct:0, defPct:0 },
 
-      // Phòng thủ (% DEF, kèm % HP)
       { id:'boots', name:'Giày', slot:'armor', minR:0, maxR:13, atkPct:0, hpPct:5, defPct:8 },
       { id:'armor', name:'Giáp Chiến', slot:'armor', minR:1, maxR:13, atkPct:0, hpPct:10, defPct:15 },
       { id:'energy_shield', name:'Khiên Năng Lượng', slot:'armor', minR:5, maxR:13, atkPct:0, hpPct:22, defPct:42 },
       { id:'magic_shield', name:'Khiên Ma Lực', slot:'armor', minR:6, maxR:13, atkPct:0, hpPct:34, defPct:58 },
       { id:'immortal_plate', name:'Thánh Giáp Bất Diệt', slot:'armor', minR:10, maxR:13, atkPct:0, hpPct:95, defPct:145 },
 
-      // Sinh mệnh / Thuốc (% HP, kèm % ATK/DEF nếu có)
       { id:'pot_s', name:'Bình Thuốc Cỡ Tiểu', slot:'hp', minR:0, maxR:13, atkPct:0, hpPct:10, defPct:0 },
       { id:'pot_m', name:'Bình Thuốc Cỡ Trung', slot:'hp', minR:0, maxR:13, atkPct:0, hpPct:16, defPct:0 },
       { id:'pot_l', name:'Bình Thuốc Cỡ Đại', slot:'hp', minR:1, maxR:13, atkPct:0, hpPct:25, defPct:0 },
@@ -328,9 +324,7 @@
       const def = EQUIP_DEFS.find(x => x.id === eq.defId);
       if (!def) return { atkPct: 0, hpPct: 0, defPct: 0 };
       const rIdx = clamp(eq.rankIdx ?? def.minR, 0, RANKS.length - 1);
-      const baseMult = RANK_PCT_MULT[def.minR] || 1;
-      const curMult = RANK_PCT_MULT[rIdx] || 1;
-      const ratio = curMult / baseMult;
+      const ratio = (RANK_PCT_MULT[rIdx] || 1) / (RANK_PCT_MULT[def.minR] || 1);
       return {
         atkPct: +(def.atkPct * ratio).toFixed(1),
         hpPct: +(def.hpPct * ratio).toFixed(1),
@@ -350,6 +344,30 @@
     function equipPrice(def, rIdx) {
       const score = def.atkPct * 1.4 + def.hpPct * 1.0 + def.defPct * 1.3;
       return Math.floor(Math.max(80, score * 12) * Math.pow(2.45, rIdx));
+    }
+
+    function isEquipEquipped(equipId) {
+      return state.bag.some(u => u.equips && Object.values(u.equips).includes(equipId));
+    }
+
+    function equipSellValue(eq) {
+      const def = EQUIP_DEFS.find(x => x.id === eq.defId);
+      const base = def ? equipPrice(def, eq.rankIdx) : 100;
+      return Math.max(25, Math.floor(base * 0.45));
+    }
+
+    function sellLowestRankEquips() {
+      const unused = (state.equips || []).filter(eq => !isEquipEquipped(eq.id));
+      if (!unused.length) return alert('Không có trang bị dư (không ai đeo) để bán!');
+      const minRankIdx = Math.min(...unused.map(eq => eq.rankIdx));
+      const targets = unused.filter(eq => eq.rankIdx === minRankIdx);
+      const totalGold = targets.reduce((sum, eq) => sum + equipSellValue(eq), 0);
+      if (!confirm(`Bán ${targets.length} trang bị rank ${RANKS[minRankIdx]} yếu nhất lấy +${fmt(totalGold)} Vàng?`)) return;
+      const soldIds = new Set(targets.map(eq => eq.id));
+      state.equips = state.equips.filter(eq => !soldIds.has(eq.id));
+      state.gold += totalGold;
+      logBattle(`💸 Đã bán ${targets.length} trang bị [${RANKS[minRankIdx]}] lấy +${fmt(totalGold)} Vàng.`);
+      renderAll();
     }
 
     function calcStats(u) {
@@ -416,7 +434,7 @@
       equipShop: [],
       dungeons: [],
       shop: [],
-      shopRefreshCost: 150,
+      shopRefreshCost: 0,
       starterPicked: false
     };
 
@@ -596,9 +614,6 @@
     }
 
     function rerollDungeonsPaid() {
-      const cost = 120;
-      if (state.gold < cost) return alert('Không đủ Vàng để roll hầm!');
-      state.gold -= cost;
       rollDungeons(false);
       renderRes();
     }
@@ -630,11 +645,6 @@
     }
 
     function rollShop(paid = false) {
-      if (paid) {
-        if (state.gold < state.shopRefreshCost) return alert('Không đủ Vàng làm mới Shop!');
-        state.gold -= state.shopRefreshCost;
-        state.shopRefreshCost = Math.floor(state.shopRefreshCost * 1.25);
-      }
       state.shop = [];
       for (let i = 0; i < 6; i++) {
         const rIdx = clamp(Math.floor(Math.pow(Math.random(), 2.2) * RANKS.length), 0, RANKS.length - 1);
@@ -918,7 +928,7 @@
       `;
       const expandCost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
       document.getElementById('btnExpandBag').textContent = `+1 Ô Kho (${fmt(expandCost)})`;
-      document.getElementById('shopCostLabel').textContent = `Làm mới: ${fmt(state.shopRefreshCost)} Vàng`;
+      document.getElementById('shopCostLabel').textContent = 'Làm mới: Miễn phí';
       document.getElementById('equipCount').textContent = (state.equips || []).length;
     }
 
