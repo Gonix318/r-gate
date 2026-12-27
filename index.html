@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>R-Gate — 3v3 Dungeon, Orb Catch & % Gear</title>
+  <title>R-Gate — 3v3 Dungeon, Orb Catch, % Gear & Sandbox</title>
   <style>
     :root {
       --bg: #0c0f17;
@@ -27,6 +27,7 @@
       color: var(--text);
       min-height: 100vh;
     }
+    body.sandbox-mode .topbar { border-bottom-color: var(--warn); }
     .topbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
       padding: 12px 16px; background: rgba(12,15,23,.9); border-bottom: 1px solid var(--border);
@@ -57,6 +58,7 @@
     button.primary { background: linear-gradient(135deg, #ff4d7d, #b8326a); border: none; }
     button.ok { background: #164e3a; border-color: var(--ok); color: #bdf7de; }
     button.warn { background: #593714; border-color: var(--warn); color: #ffe1bd; }
+    button.sandbox-on { background: #593714; border-color: var(--warn); color: #ffe1bd; }
     .arena-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .battlefield {
       display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;
@@ -126,6 +128,7 @@
     <div class="brand">⚔️ R-GATE <span style="font-size:12px;color:var(--muted);font-weight:500">3v3 + 3 Dự bị • F→LR • 1→1e9</span></div>
     <div class="res-bar" id="resBar"></div>
     <div class="row-actions">
+      <button id="btnSandbox" onclick="toggleSandbox()">🧪 Thử nghiệm: OFF</button>
       <button class="ok" onclick="rollDungeons(false)">🎲 Roll Hầm (Free)</button>
       <button onclick="saveGame()">💾 Lưu</button>
       <button class="warn" onclick="resetSave()">Reset</button>
@@ -248,9 +251,9 @@
       UR:'#c084fc', LR:'#fef08a'
     };
     const LEVEL_RANGES = [
-    [1, 5], [6, 25], [26, 120], [121, 600], [601, 3000], [3001, 15000],
-    [15001, 75000], [75001, 375000], [375001, 1.8e6], [1.8e6, 9e6],
-    [9e6, 45e6], [45e6, 225e6], [225e6, 850e6], [850e6, 1e9]
+      [1, 5], [6, 25], [26, 120], [121, 600], [601, 3000], [3001, 15000],
+      [15001, 75000], [75001, 375000], [375001, 1.8e6], [1.8e6, 9e6],
+      [9e6, 45e6], [45e6, 225e6], [225e6, 850e6], [850e6, 1e9]
     ];
     const OPEN_CHANCE = [0.92, 0.80, 0.65, 0.50, 0.36, 0.25, 0.16, 0.10, 0.06, 0.03, 0.015, 0.006, 0.0025, 0.001];
     const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015, 0.008, 0.004];
@@ -302,6 +305,9 @@
       'Tử Thần Vực Sâu','Hoàng Hậu Sương Mù','Kẻ Nuốt Tinh Hà','Đế Vương Vết Nứt','Chúa Tể 1e9'
     ];
 
+    const SAVE_KEY = 'rgate_save_v1';
+    const SANDBOX_BACKUP_KEY = 'rgate_sandbox_backup_v1';
+
     const fmt = n => {
       if (!Number.isFinite(n)) return '1e9';
       if (n >= 1e9) return (n/1e9).toFixed(2).replace(/\.00$/,'') + 'B';
@@ -312,6 +318,7 @@
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const rand = (a, b) => a + Math.random() * (b - a);
     const randInt = (a, b) => Math.floor(rand(a, b + 1));
+    const cloneState = obj => JSON.parse(JSON.stringify(obj));
 
     function elemMult(atkEl, defEl) {
       if ((atkEl==='Hỏa'&&defEl==='Mộc') || (atkEl==='Mộc'&&defEl==='Thủy') || (atkEl==='Thủy'&&defEl==='Hỏa')) return 1.25;
@@ -439,6 +446,58 @@
     };
 
     let battle = null, autoEnabled = false, speedMult = 1, loopTimer = null, catchCtx = null, pendingFullBag = null;
+    let sandboxActive = false;
+
+    function applySandboxResources() {
+      state.gold = 1e15;
+      state.stone = 1e12;
+      state.orbs = state.orbs || {};
+      RANKS.forEach(r => { state.orbs[r] = 9999; });
+    }
+
+    function syncSandboxUI() {
+      const btn = document.getElementById('btnSandbox');
+      document.body.classList.toggle('sandbox-mode', sandboxActive);
+      if (btn) {
+        btn.textContent = sandboxActive ? '🧪 Thử nghiệm: ON' : '🧪 Thử nghiệm: OFF';
+        btn.classList.toggle('sandbox-on', sandboxActive);
+      }
+    }
+
+    function toggleSandbox() {
+      if (!sandboxActive) {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        localStorage.setItem(SANDBOX_BACKUP_KEY, JSON.stringify(cloneState(state)));
+        sandboxActive = true;
+        applySandboxResources();
+        syncSandboxUI();
+        logBattle('🧪 Đã BẬT Thử nghiệm (tự lưu tiến trình cũ, tài nguyên vô hạn).');
+        renderAll();
+        return;
+      }
+
+      const raw = localStorage.getItem(SANDBOX_BACKUP_KEY);
+      battle = null;
+      catchCtx = null;
+      pendingFullBag = null;
+      autoEnabled = false;
+      document.getElementById('btnAuto').textContent = 'Auto: OFF';
+      document.getElementById('btnRetreat').disabled = true;
+      document.getElementById('catchModal').classList.remove('show');
+      document.getElementById('fullBagModal').classList.remove('show');
+
+      if (raw) {
+        try {
+          state = { ...state, ...JSON.parse(raw) };
+        } catch {}
+      }
+      localStorage.removeItem(SANDBOX_BACKUP_KEY);
+      sandboxActive = false;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      syncSandboxUI();
+      logBattle('↩️ Đã TẮT Thử nghiệm, quay lại đúng tiến trình trước đó.');
+      renderAll();
+    }
 
     function logBattle(msg) {
       const el = document.getElementById('battleLog');
@@ -922,8 +981,8 @@
     function renderRes() {
       const orbSummary = RANKS.filter(r => state.orbs[r] > 0).map(r => `${r}:${state.orbs[r]}`).join(' ');
       document.getElementById('resBar').innerHTML = `
-        <div class="pill gold">🪙 Vàng: ${fmt(state.gold)}</div>
-        <div class="pill gem">💎 Đá: ${fmt(state.stone)}</div>
+        <div class="pill gold">🪙 Vàng: ${sandboxActive ? '∞' : fmt(state.gold)}</div>
+        <div class="pill gem">💎 Đá: ${sandboxActive ? '∞' : fmt(state.stone)}</div>
         <div class="pill">🔮 Cầu: ${orbSummary || 'Trống'}</div>
       `;
       const expandCost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
@@ -1099,13 +1158,18 @@
     }
 
     function saveGame() {
-      localStorage.setItem('rgate_save_v1', JSON.stringify(state));
+      if (sandboxActive) {
+        logBattle('🧪 Đang ở Thử nghiệm — không ghi đè save gốc.');
+        return;
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       logBattle('💾 Đã lưu tiến trình.');
     }
 
     function resetSave() {
       if (!confirm('Xóa toàn bộ dữ liệu và chọn lại Starter?')) return;
-      localStorage.removeItem('rgate_save_v1');
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(SANDBOX_BACKUP_KEY);
       location.reload();
     }
 
@@ -1115,7 +1179,7 @@
     }
 
     (function init() {
-      const saved = localStorage.getItem('rgate_save_v1');
+      const saved = localStorage.getItem(SAVE_KEY);
       if (saved) {
         try { state = { ...state, ...JSON.parse(saved) }; } catch {}
       }
@@ -1130,6 +1194,13 @@
       }
       if (!state.shop.length) rollShop(false);
       else if (!Array.isArray(state.equipShop) || !state.equipShop.length) rollEquipShop();
+
+      const sandboxBackup = localStorage.getItem(SANDBOX_BACKUP_KEY);
+      if (sandboxBackup) {
+        sandboxActive = true;
+        applySandboxResources();
+      }
+      syncSandboxUI();
       syncLineup(); renderAll(); restartLoop();
       if (!state.starterPicked || state.bag.length === 0) openStarterModal();
     })();
