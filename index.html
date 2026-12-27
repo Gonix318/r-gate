@@ -46,7 +46,7 @@
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
     }
-    .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+    .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     button {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
@@ -73,7 +73,7 @@
     .unit-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
     .rank-badge {
       padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 800; color: #0b0e14;
-      background: #cbd5e1;
+      background: #cbd5e1; white-space: nowrap;
     }
     .hp-bar { height: 7px; background: #090c13; border-radius: 99px; overflow: hidden; margin: 5px 0; }
     .hp-fill { height: 100%; background: linear-gradient(90deg, #ff5c5c, #38d996); transition: width .2s; }
@@ -99,7 +99,7 @@
       display: flex; flex-direction: column; gap: 6px; font-size: 12px;
     }
     .d-item.open { border-color: rgba(56,217,150,.55); }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
     .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none;
@@ -108,7 +108,7 @@
     .modal-bg.show { display: flex; }
     .modal {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      max-width: 680px; width: 100%; padding: 16px; max-height: 88vh; overflow-y: auto;
+      max-width: 720px; width: 100%; padding: 16px; max-height: 88vh; overflow-y: auto;
     }
     .starter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
@@ -118,7 +118,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div class="brand">⚔️ R-GATE <span style="font-size:12px;color:var(--muted);font-weight:500">3v3 + 3 Dự bị • 1→1e9</span></div>
+    <div class="brand">⚔️ R-GATE <span style="font-size:12px;color:var(--muted);font-weight:500">3v3 + 3 Dự bị • F→LR • 1→1e9</span></div>
     <div class="res-bar" id="resBar"></div>
     <div class="row-actions">
       <button onclick="rollDungeons(false)">🎲 Roll Hầm</button>
@@ -136,6 +136,7 @@
             <span id="waveInfo" style="color:var(--muted);font-size:12px;margin-left:8px"></span>
           </div>
           <div class="row-actions">
+            <button onclick="stepBattleManual()" id="btnStep">▶ 1 Lượt</button>
             <button id="btnAuto" onclick="toggleAuto()">Auto: OFF</button>
             <button id="btnSpeed" onclick="toggleSpeed()">Tốc độ: 1x</button>
             <button id="btnRetreat" onclick="retreatRun()" disabled>Rút lui</button>
@@ -156,11 +157,12 @@
           <button class="active" data-tab="dungeons" onclick="switchTab('dungeons')">🏰 Hầm Ngục</button>
           <button data-tab="shop" onclick="switchTab('shop')">🔮 Shop Cầu</button>
           <button data-tab="team" onclick="switchTab('team')">🛡️ Đội Hình</button>
+          <button class="ok" onclick="autoBestLineup()" style="margin-left:auto">⚡ Đội hình mạnh nhất</button>
         </div>
         <div id="tab-dungeons">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--muted)">
-            <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = Rank hầm + 2.</span>
-            <button onclick="rerollDungeonsPaid()">Roll lại</button>
+            <span>Rank càng cao tỉ lệ tự mở càng thấp. Boss = Rank hầm +1 hoặc +2.</span>
+            <button onclick="rerollDungeonsPaid()">Roll lại (120🪙)</button>
           </div>
           <div class="dungeon-list" id="dungeonList"></div>
         </div>
@@ -173,7 +175,7 @@
         </div>
         <div id="tab-team" style="display:none">
           <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
-            Bấm <b>Xếp chính / Dự bị / Cất kho</b> để đổi vị trí. Quái trong kho có thể Nâng cấp hoặc Hiến tế.
+            Bấm <b>Chính / Dự bị / Cất</b> để đổi vị trí, hoặc dùng <b>Đội hình mạnh nhất</b>.
           </div>
           <div id="lineupEditor"></div>
         </div>
@@ -184,6 +186,7 @@
       <h3>
         <span>🎒 Kho Ma Thú (<span id="bagCount">0/8</span>)</span>
         <div class="row-actions">
+          <button class="ok" onclick="autoBestLineup()">⚡ Đội hình mạnh nhất</button>
           <button id="btnExpandBag" onclick="expandBag()">+1 Ô Kho</button>
           <button class="warn" onclick="salvageTrash()">🔥 Hiến tế F–C</button>
         </div>
@@ -227,20 +230,22 @@
       <div class="bag-grid" id="fullBagChoices"></div>
     </div>
   </div>
-<script>
-    const RANKS = ['F','E','D','C','B','A','S','SS','SSS','SR','SSR','R'];
+
+  <script>
+    const RANKS = ['F','E','D','C','B','A','S','SS','SSS','SR','SSR','R','UR','LR'];
     const RANK_COLORS = {
       F:'#94a3b8', E:'#a3e635', D:'#34d399', C:'#38bdf8', B:'#60a5fa', A:'#a78bfa',
-      S:'#f472b6', SS:'#fb7185', SSS:'#fb923c', SR:'#facc15', SSR:'#ef4444', R:'#ff5c8a'
+      S:'#f472b6', SS:'#fb7185', SSS:'#fb923c', SR:'#facc15', SSR:'#ef4444', R:'#ff5c8a',
+      UR:'#c084fc', LR:'#fef08a'
     };
     const LEVEL_RANGES = [
       [1, 50], [51, 250], [251, 1000], [1000, 5000], [5000, 25000], [25000, 100000],
       [100000, 500000], [500000, 2500000], [2500000, 10000000], [10000000, 50000000],
-      [50000000, 200000000], [200000000, 1e9]
+      [50000000, 200000000], [200000000, 500000000], [500000000, 800000000], [800000000, 1e9]
     ];
-    const OPEN_CHANCE = [0.92, 0.80, 0.65, 0.50, 0.36, 0.25, 0.16, 0.10, 0.06, 0.03, 0.015, 0.006];
-    const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015];
-    const ORB_BONUS = [0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.30]; // R tối đa +30%
+    const OPEN_CHANCE = [0.92, 0.80, 0.65, 0.50, 0.36, 0.25, 0.16, 0.10, 0.06, 0.03, 0.015, 0.006, 0.0025, 0.001];
+    const BASE_CATCH = [0.85, 0.72, 0.60, 0.48, 0.38, 0.29, 0.21, 0.15, 0.10, 0.065, 0.035, 0.015, 0.008, 0.004];
+    const ORB_BONUS = [0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.30, 0.30, 0.30];
 
     const ELEMENTS = ['Hỏa', 'Mộc', 'Thủy', 'Quang', 'Ám'];
     const SKILLS = [
@@ -280,13 +285,19 @@
     }
 
     function calcStats(u) {
-      const rIdx = u.isStarter ? 0 : RANKS.indexOf(u.rank);
+      const rIdx = u.isStarter ? 0 : Math.max(0, RANKS.indexOf(u.rank));
       const rankScale = Math.pow(1.42, rIdx) * (u.isStarter ? 1.35 : 1) * (u.bossMult || 1);
       const lvScale = 1 + Math.pow(u.level, 0.72) * 0.14;
       const atk = Math.max(5, u.baseAtk * rankScale * lvScale);
       const hp = Math.max(40, u.baseHp * rankScale * lvScale * (u.isBoss ? 1.8 : 1));
       const def = Math.max(0, u.baseDef * rankScale * (1 + Math.pow(u.level, 0.52) * 0.08));
       return { atk, hp, def };
+    }
+
+    function powerScore(u) {
+      const rIdx = Math.max(0, RANKS.indexOf(u.rank));
+      const st = calcStats(u);
+      return rIdx * 1e12 + u.level * 1e3 + st.atk * 1.4 + st.hp * 0.6 + st.def * 2;
     }
 
     function createMonster(rankIdx, isBoss = false, isStarter = false, bossMult = 1) {
@@ -337,14 +348,10 @@
       el.scrollTop = el.scrollHeight;
     }
 
-    function openDungeonCost(rankIdx) {
-      return Math.floor(250 * Math.pow(3.2, rankIdx));
-    }
-    function orbPrice(rankIdx) {
-      return Math.floor(60 * Math.pow(2.4, rankIdx));
-    }
+    function openDungeonCost(rankIdx) { return Math.floor(250 * Math.pow(3.2, rankIdx)); }
+    function orbPrice(rankIdx) { return Math.floor(60 * Math.pow(2.4, rankIdx)); }
     function upgradeCost(u) {
-      const rIdx = RANKS.indexOf(u.rank);
+      const rIdx = Math.max(0, RANKS.indexOf(u.rank));
       const step = Math.max(1, Math.floor(u.level * 0.08));
       return {
         steps: step,
@@ -364,6 +371,14 @@
       }
     }
 
+    function autoBestLineup() {
+      const ranked = [...state.bag].sort((a, b) => powerScore(b) - powerScore(a));
+      state.teamIds = ranked.slice(0, 3).map(u => u.id);
+      state.benchIds = ranked.slice(3, 6).map(u => u.id);
+      logBattle('⚡ Đã xếp Đội hình mạnh nhất (3 chính + 3 dự bị).');
+      renderAll();
+    }
+
     function buildEnemyWave(rankIdx, wave) {
       const list = [];
       if (wave < 4) {
@@ -374,8 +389,10 @@
           list.push(createMonster(r, false, false, 1));
         }
       } else {
-        const bossRank = clamp(rankIdx + 2, 0, RANKS.length - 1);
-        const bossMult = rankIdx >= 10 ? (rankIdx === 11 ? 2.5 : 1.6) : 1;
+        const bossOffset = Math.random() < 0.5 ? 1 : 2;
+        const bossRank = clamp(rankIdx + bossOffset, 0, RANKS.length - 1);
+        const overflow = Math.max(0, rankIdx + bossOffset - (RANKS.length - 1));
+        const bossMult = 1 + overflow * 0.65 + (rankIdx >= RANKS.length - 2 ? 0.4 : 0);
         list.push(createMonster(bossRank, true, false, bossMult));
         for (let i = 0; i < 2; i++) {
           list.push(createMonster(clamp(rankIdx - (i ? 1 : 0), 0, RANKS.length - 1), false, false, 1));
@@ -420,6 +437,11 @@
       renderAll();
     }
 
+    function stepBattleManual() {
+      if (!battle) return alert('Hãy vào 1 hầm ngục đang mở trước!');
+      stepBattle();
+    }
+
     function stepBattle() {
       if (!battle || battle.paused || catchCtx || pendingFullBag) return;
       const aliveAllies = battle.allies.filter(x => x.alive);
@@ -461,9 +483,7 @@
 
       for (const atkU of attackers) {
         if (!atkU.alive || defenders.every(d => !d.alive)) break;
-        if (atkU.skill.id === 'regen') {
-          atkU.hp = Math.min(atkU.maxHp, atkU.hp + atkU.maxHp * 0.08);
-        }
+        if (atkU.skill.id === 'regen') atkU.hp = Math.min(atkU.maxHp, atkU.hp + atkU.maxHp * 0.08);
         const tgt = defenders[randInt(0, defenders.length - 1)];
         let mult = elemMult(atkU.element, tgt.element);
         let crit = false;
@@ -481,13 +501,10 @@
       }
       renderBattle();
     }
-  </script>
-  <script>
+
     function rollDungeons(keepOpen = false) {
       if (!state.dungeons.length) {
-        state.dungeons = RANKS.map((r, idx) => ({
-          rankIdx: idx, name: `Hầm ${r}`, open: idx <= 1
-        }));
+        state.dungeons = RANKS.map((r, idx) => ({ rankIdx: idx, name: `Hầm ${r}`, open: idx <= 1 }));
       }
       state.dungeons.forEach((d, idx) => {
         if (keepOpen && d.open) return;
@@ -525,8 +542,7 @@
         const rIdx = clamp(Math.floor(Math.pow(Math.random(), 2.2) * RANKS.length), 0, RANKS.length - 1);
         state.shop.push({ rankIdx: rIdx, qty: randInt(1, rIdx > 7 ? 2 : 5), price: orbPrice(rIdx) });
       }
-      renderShop();
-      renderRes();
+      renderShop(); renderRes();
     }
 
     function buyOrb(idx) {
@@ -544,10 +560,7 @@
       const rIdx = clamp(RANKS.indexOf(targetRef.rank), 0, RANKS.length - 1);
       catchCtx = {
         target: { ...targetRef, id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random()) },
-        rankIdx: rIdx,
-        retries: 0,
-        pityBonus: 0,
-        onDone
+        rankIdx: rIdx, retries: 0, pityBonus: 0, onDone
       };
       renderCatchModal();
       document.getElementById('catchModal').classList.add('show');
@@ -561,9 +574,8 @@
       document.getElementById('catchTargetInfo').innerHTML = `
         <span class="rank-badge" style="background:${RANK_COLORS[target.rank]}">${target.rank}</span>
         <b>Lv.${fmt(target.level)}</b> • Hệ ${target.element} • ${target.skill.name}<br>
-        <span style="color:var(--muted)">ATK ${fmt(st.atk)} | HP ${fmt(st.hp)} | DEF ${fmt(st.def)} • Pity hiện tại: +${(pityBonus*100).toFixed(1)}%</span>
+        <span style="color:var(--muted)">ATK ${fmt(st.atk)} | HP ${fmt(st.hp)} | DEF ${fmt(st.def)} • Pity: +${(pityBonus*100).toFixed(1)}%</span>
       `;
-
       const list = document.getElementById('catchOrbList');
       list.innerHTML = '';
       RANKS.forEach((r, idx) => {
@@ -574,13 +586,12 @@
         div.className = 'shop-item';
         div.innerHTML = `
           <div><b>Cầu ${r}</b> (x${count})</div>
-          <div style="color:var(--gem)">+${(bonus*100).toFixed(0)}% (trần R: +30%)</div>
+          <div style="color:var(--gem)">+${(bonus*100).toFixed(0)}% (trần +30%)</div>
           <div style="color:var(--muted)">Tỉ lệ: <b>${(chance*100).toFixed(1)}%</b></div>
           <button class="primary" ${count <= 0 ? 'disabled' : ''} onclick="throwOrb(${idx})">Quăng cầu ${r}</button>
         `;
         list.appendChild(div);
       });
-
       const retryCost = Math.floor(150 * Math.pow(1.75, rankIdx) * (1 + retries * 0.6));
       const btnRetry = document.getElementById('btnRetryCatch');
       btnRetry.textContent = `🔁 Thử lại (+5% pity) — ${fmt(retryCost)} Vàng`;
@@ -595,8 +606,7 @@
       const chance = clamp(BASE_CATCH[catchCtx.rankIdx] + ORB_BONUS[orbIdx] + catchCtx.pityBonus, 0.01, 0.99);
       if (Math.random() < chance) {
         const caught = catchCtx.target;
-        caught.isBoss = false;
-        caught.bossMult = 1;
+        caught.isBoss = false; caught.bossMult = 1;
         const done = catchCtx.onDone;
         closeCatchModal();
         logBattle(`🎉 Thu phục thành công <b>${caught.name}</b> [${caught.rank} Lv.${fmt(caught.level)}]!`);
@@ -605,8 +615,7 @@
         catchCtx.retries++;
         catchCtx.pityBonus = Math.min(0.45, catchCtx.pityBonus + 0.05);
         logBattle(`💨 Cầu ${r} bật ra! Pity tăng lên +${(catchCtx.pityBonus*100).toFixed(1)}%.`);
-        renderCatchModal();
-        renderRes();
+        renderCatchModal(); renderRes();
       }
     }
 
@@ -617,8 +626,7 @@
       state.gold -= cost;
       catchCtx.retries++;
       catchCtx.pityBonus = Math.min(0.45, catchCtx.pityBonus + 0.05);
-      renderCatchModal();
-      renderRes();
+      renderCatchModal(); renderRes();
     }
 
     function skipCatch() {
@@ -635,9 +643,7 @@
 
     function addMonsterToBag(u, onDone) {
       if (state.bag.length < state.bagCap) {
-        state.bag.push(u);
-        syncLineup();
-        renderAll();
+        state.bag.push(u); syncLineup(); renderAll();
         if (onDone) onDone();
         return;
       }
@@ -657,18 +663,15 @@
     function finishFullBag(done) {
       pendingFullBag = null;
       document.getElementById('fullBagModal').classList.remove('show');
-      syncLineup();
-      renderAll();
+      syncLineup(); renderAll();
       if (done) done();
     }
 
     function fullBagAutoReplace() {
       if (!pendingFullBag) return;
-      let minIdx = 0;
-      let minScore = Infinity;
+      let minIdx = 0, minScore = Infinity;
       state.bag.forEach((m, i) => {
-        const st = calcStats(m);
-        const score = RANKS.indexOf(m.rank) * 1e7 + st.atk + st.hp;
+        const score = powerScore(m);
         if (score < minScore) { minScore = score; minIdx = i; }
       });
       const old = state.bag[minIdx];
@@ -687,7 +690,7 @@
 
     function fullBagRelease() {
       if (!pendingFullBag) return;
-      const rIdx = RANKS.indexOf(pendingFullBag.unit.rank);
+      const rIdx = Math.max(0, RANKS.indexOf(pendingFullBag.unit.rank));
       state.gold += Math.floor(50 * Math.pow(1.6, rIdx));
       state.stone += Math.max(1, rIdx + 1);
       finishFullBag(pendingFullBag.onDone);
@@ -698,11 +701,9 @@
       if (!u || u.level >= 1e9) return;
       const cost = upgradeCost(u);
       if (state.gold < cost.gold || state.stone < cost.stone) return alert('Thiếu Vàng hoặc Đá nâng cấp!');
-      state.gold -= cost.gold;
-      state.stone -= cost.stone;
+      state.gold -= cost.gold; state.stone -= cost.stone;
       u.level = clamp(u.level + cost.steps, 1, 1e9);
-      const st = calcStats(u);
-      u.maxHp = st.hp; u.hp = st.hp;
+      const st = calcStats(u); u.maxHp = st.hp; u.hp = st.hp;
       renderBag(); renderLineupEditor(); renderRes();
     }
 
@@ -711,12 +712,12 @@
       const idx = state.bag.findIndex(x => x.id === id);
       if (idx === -1) return;
       const u = state.bag[idx];
-      const rIdx = RANKS.indexOf(u.rank);
+      const rIdx = Math.max(0, RANKS.indexOf(u.rank));
+      if (rIdx >= 9 && !confirm(`Cảnh báo: ${u.name} đang ở Rank ${u.rank}. Vẫn hiến tế?`)) return;
       state.gold += Math.floor(70 * Math.pow(1.65, rIdx));
       state.stone += Math.max(1, Math.floor((rIdx + 1) * 1.5));
       state.bag.splice(idx, 1);
-      syncLineup();
-      renderAll();
+      syncLineup(); renderAll();
     }
 
     function salvageTrash() {
@@ -724,22 +725,19 @@
       if (!trash.length) return alert('Không có quái rác F–C ngoài đội hình chính để hiến tế.');
       if (!confirm(`Hiến tế ${trash.length} ma thú F–C lấy Vàng & Đá?`)) return;
       trash.forEach(u => {
-        const rIdx = RANKS.indexOf(u.rank);
+        const rIdx = Math.max(0, RANKS.indexOf(u.rank));
         state.gold += Math.floor(70 * Math.pow(1.65, rIdx));
         state.stone += Math.max(1, rIdx + 1);
       });
       const trashIds = new Set(trash.map(x => x.id));
       state.bag = state.bag.filter(x => !trashIds.has(x.id));
-      syncLineup();
-      renderAll();
+      syncLineup(); renderAll();
     }
 
     function expandBag() {
       const cost = Math.floor(300 * Math.pow(1.45, state.bagCap - 8));
       if (state.gold < cost) return alert(`Cần ${fmt(cost)} Vàng để mở thêm 1 ô kho!`);
-      state.gold -= cost;
-      state.bagCap++;
-      renderAll();
+      state.gold -= cost; state.bagCap++; renderAll();
     }
 
     function setRole(id, role) {
@@ -751,7 +749,7 @@
     }
 
     function switchTab(tab) {
-      document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
       ['dungeons','shop','team'].forEach(t => {
         document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
       });
@@ -772,13 +770,11 @@
       return `
         <div class="unit-top">
           <span>${u.name} <span class="tag-el">[${u.element}]</span></span>
-          <span class="rank-badge" style="background:${RANK_COLORS[u.rank]}">${u.rank} Lv.${fmt(u.level)}</span>
+          <span class="rank-badge" style="background:${RANK_COLORS[u.rank] || '#cbd5e1'}">${u.rank} Lv.${fmt(u.level)}</span>
         </div>
         <div style="font-size:11px;color:var(--muted)">${u.skill.name}</div>
         <div class="stats-mini">
-          <span>ATK ${fmt(st.atk)}</span>
-          <span>HP ${fmt(st.hp)}</span>
-          <span>DEF ${fmt(st.def)}</span>
+          <span>ATK ${fmt(st.atk)}</span><span>HP ${fmt(st.hp)}</span><span>DEF ${fmt(st.def)}</span>
         </div>
       `;
     }
@@ -816,13 +812,11 @@
           <div class="unit-card ${u.alive ? '' : 'dead'} ${u.isBoss ? 'active' : ''}">
             <div class="unit-top">
               <span>${u.isBoss ? '👑 ' : ''}${u.name} <span class="tag-el">[${u.element}]</span></span>
-              <span class="rank-badge" style="background:${RANK_COLORS[u.rank]}">${u.rank} Lv.${fmt(u.level)}</span>
+              <span class="rank-badge" style="background:${RANK_COLORS[u.rank] || '#cbd5e1'}">${u.rank} Lv.${fmt(u.level)}</span>
             </div>
             <div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>
             <div class="stats-mini">
-              <span>ATK ${fmt(u.atk)}</span>
-              <span>HP ${fmt(u.hp)}/${fmt(u.maxHp)}</span>
-              <span>DEF ${fmt(u.def)}</span>
+              <span>ATK ${fmt(u.atk)}</span><span>HP ${fmt(u.hp)}/${fmt(u.maxHp)}</span><span>DEF ${fmt(u.def)}</span>
             </div>
           </div>
         `;
@@ -837,7 +831,7 @@
       const el = document.getElementById('dungeonList');
       el.innerHTML = '';
       state.dungeons.forEach((d, idx) => {
-        const bossRank = RANKS[clamp(idx + 2, 0, RANKS.length - 1)];
+        const rMax = RANKS[clamp(idx + 2, 0, RANKS.length - 1)];
         const cost = openDungeonCost(idx);
         const div = document.createElement('div');
         div.className = `d-item ${d.open ? 'open' : ''}`;
@@ -846,7 +840,7 @@
             <span>${d.name}</span>
             <span class="rank-badge" style="background:${RANK_COLORS[RANKS[idx]]}">${RANKS[idx]}</span>
           </div>
-          <div style="color:var(--muted)">Trạng thái: <b>${d.open ? 'MỞ' : 'ĐÓNG'}</b> • Boss: <b>${bossRank}</b> • Tự mở: ${(OPEN_CHANCE[idx]*100).toFixed(1)}%</div>
+          <div style="color:var(--muted)">Trạng thái: <b>${d.open ? 'MỞ' : 'ĐÓNG'}</b> • Boss: +1~+2 (tối đa <b>${rMax}</b>) • Tự mở: ${(OPEN_CHANCE[idx]*100).toFixed(2)}%</div>
           ${d.open
             ? `<button class="ok" onclick="startDungeon(${idx})">⚔️ Vào hầm</button>`
             : `<button class="warn" onclick="unlockDungeon(${idx})">🔓 Mở chỉ định (${fmt(cost)} Vàng)</button>`
@@ -952,15 +946,9 @@
       const p = window._starterPicks[i];
       const u = createMonster(0, false, true, 1);
       u.element = p.el; u.name = p.name;
-      state.bag = [u];
-      state.teamIds = [u.id];
-      state.orbs.F = 5;
-      state.starterPicked = true;
+      state.bag = [u]; state.teamIds = [u.id]; state.orbs.F = 5; state.starterPicked = true;
       document.getElementById('starterModal').classList.remove('show');
-      rollDungeons(false);
-      rollShop(false);
-      saveGame();
-      renderAll();
+      rollDungeons(false); rollShop(false); saveGame(); renderAll();
     }
 
     function saveGame() {
@@ -986,11 +974,16 @@
       if (saved) {
         try { state = { ...state, ...JSON.parse(saved) }; } catch {}
       }
+      state.orbs = state.orbs || {};
+      RANKS.forEach(r => { if (typeof state.orbs[r] !== 'number') state.orbs[r] = 0; });
       if (!state.dungeons.length) rollDungeons(false);
+      else if (state.dungeons.length < RANKS.length) {
+        for (let i = state.dungeons.length; i < RANKS.length; i++) {
+          state.dungeons.push({ rankIdx: i, name: `Hầm ${RANKS[i]}`, open: false });
+        }
+      }
       if (!state.shop.length) rollShop(false);
-      syncLineup();
-      renderAll();
-      restartLoop();
+      syncLineup(); renderAll(); restartLoop();
       if (!state.starterPicked || state.bag.length === 0) openStarterModal();
     })();
   </script>
